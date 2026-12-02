@@ -1,8 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 - 2026-12-02
 
+- Hybrid search no longer counts a match on very common words as a full keyword match. SQLite gives a word found in half of the passages or more a BM25 weight of 0.000001, and keyword scores were divided by the best one, so when only such words matched, the best match still got the full keyword score. Keyword scores are now divided by at least 0.01. On both evaluation sets, every question is ranked as before
+- `samples/eval/eval.cs` asks for 20 passages and also reports how often the right page is among them (recall@20). These are the passages a reranker chooses from by default. On the SDK docs, hybrid search has the right page in the top 20 for all 22 questions, so the 3 that reranking still gets wrong are the reranker's own choices
+- The evaluation sets have questions that the documents don't answer, 6 for the handbook and 5 for the SDK docs, and the evaluation reports the score of their best passage. A score cutoff can't tell them apart from answerable questions: on the SDK docs, the best of them scores 0.70, more than the median answerable question
+- The evaluation warns when a rerank call fails or times out, since the search then keeps its normal order
+- The README gives the time reranking takes on CPU: about 25 seconds for 20 passages on 4 cores, and 43 seconds on 2, which is over the 30-second limit (now configurable with `DOCSRAG_RERANK_TIMEOUT`)
 - `DOCSRAG_RERANK_TIMEOUT` (`--rerank-timeout`): how long a rerank call may take, in seconds, before the normal ranking is used instead. Defaults to 30, must be at least 1 (#17)
+- README: a configuration example for Jina reranking (#19)
+- No new dependency
 
 ## 0.8.0 - 2026-11-26
 

@@ -294,7 +294,7 @@ For [Jina AI](https://jina.ai/reranker/), set the endpoint, model and your Jina 
 }
 ```
 
-If the reranker can't be reached, answers with an error or takes longer than 30 seconds, the server logs a warning and returns the passages in their usual order, so a search never fails because of it. The score shown next to each passage is still its cosine similarity, not the reranker's score.
+If the reranker can't be reached, answers with an error or takes longer than `DOCSRAG_RERANK_TIMEOUT` (30 seconds by default), the server logs a warning and returns the passages in their usual order, so a search never fails because of it. On CPU, reranking 20 passages with `bge-reranker-v2-m3` (Q4_K_M) took about 25 seconds on 4 cores and 43 seconds on 2. On a slow machine, raise `DOCSRAG_RERANK_TIMEOUT`, lower `DOCSRAG_RERANK_CANDIDATES`, or use a GPU or a hosted service. The score shown next to each passage is still its cosine similarity, not the reranker's score.
 
 ## Privacy and security
 
@@ -312,7 +312,7 @@ The article [I built a local RAG server for Claude and Copilot in C#. Here is wh
 - **Chunking follows the document's structure.** Markdown, HTML and Word documents are split at headings and PDFs by page before being cut into chunks, so every passage knows where it came from. Chunks break at paragraph boundaries when they can, and overlap a little so an idea that spans two chunks can still be found.
 - **Each chunk is embedded with its context.** The text sent to the embedding model starts with the file name and heading (for example `travel-and-expenses.md > Hotels`). A short passage like "220 EUR in Paris" then still matches a question about hotel budgets.
 - **Brute-force cosine search over SQLite.** Vectors are stored as blobs and compared with `TensorPrimitives.CosineSimilarity`, which uses SIMD. For personal and team document sets (up to tens of thousands of chunks) this stays fast and needs no native vector extension. A vector index is on the roadmap for larger sets.
-- **Hybrid ranking.** Embeddings are good at meaning but can miss exact terms: in testing, "require a login" matched a page about *logging*. Each chunk is therefore also indexed with SQLite's built-in FTS5 full-text search (porter stemming, headings weighted twice as much as body text). A search scores the candidates both ways, scales both scores to 0..1 and blends them 90% meaning, 10% keywords. Keywords settle close calls without outvoting a clearly better meaning match. Reciprocal rank fusion was tried first, but it let any passage that shared a word with the question beat the best meaning match, and it pushed correct answers down on plain-language questions. The score shown next to each passage is still the cosine similarity.
+- **Hybrid ranking.** Embeddings are good at meaning but can miss exact terms: in testing, "require a login" matched a page about *logging*. Each chunk is therefore also indexed with SQLite's built-in FTS5 full-text search (porter stemming, headings weighted twice as much as body text). A search scores the candidates both ways, scales both scores to 0..1 and blends them 90% meaning, 10% keywords. Keywords settle close calls without outvoting a clearly better meaning match. Keyword scores are divided by the best one, but never by less than 0.01: SQLite gives a word found in half of the passages or more a weight of 0.000001, so without that floor, a match on only such words would still count as a full keyword match. Reciprocal rank fusion was tried first, but it let any passage that shared a word with the question beat the best meaning match, and it pushed correct answers down on plain-language questions. The score shown next to each passage is still the cosine similarity.
 - **Reranking is an optional last step.** A cross-encoder judges relevance better than embeddings but has to read every passage with the question, so it only reorders the best candidates (20 by default) after the normal ranking, and it sees the same file name and heading as the embedding model. It is reached over HTTP with the `/rerank` request that Cohere, Jina, llama.cpp, vLLM and others share, so it runs locally or as a service without adding a model runtime to the server: ONNX Runtime would add tens of megabytes of native libraries for each platform plus a tokenizer, and asking a chat model to rank passages is slower and less consistent than a model trained for it. The reranker's scores only decide the order; the score shown stays the cosine similarity, so it reads the same with and without reranking. Any failure keeps the normal order.
 - **Content hashes make re-indexing cheap.** Each file's SHA-256 is stored, so running `index_folder` again only calls the embedding model for files that changed.
 - **Watching reuses the same sync.** Indexed folders are stored in the index and watched with `FileSystemWatcher`. Events only say *that* something changed: they arrive in bursts, can be lost when too many come at once, and differ between Windows, macOS and Linux. So instead of handling events one by one, the watcher waits until the folder has been quiet for 2 seconds and then runs the normal sync, which uses the content hashes to re-embed only what changed. When the server starts, it runs that sync once per folder to catch up on changes made while it was stopped. Changes in hidden and skipped folders, and to the index file itself, are ignored.
@@ -335,10 +335,10 @@ dotnet run samples/smoke.cs -- "How much can I spend on a hotel in Paris?"
 
 ### Measuring search quality
 
-`samples/eval/` holds two sets of questions with known answers. The evaluation indexes the documents once and asks every question in both search modes:
+`samples/eval/` holds two sets of questions with known answers. The evaluation indexes the documents once and asks every question in both search modes, for 20 passages each time:
 
-- `handbook.json`: 14 employee questions about the sample handbook, each with the section that answers it. Most use different words from the handbook.
-- `mcp-csharp-sdk-docs.json`: 22 developer questions about the [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) documentation (30 pages, 556 chunks), each with the page that answers it.
+- `handbook.json`: 14 employee questions about the sample handbook, each with the section that answers it, and 6 about topics the handbook doesn't cover. Most use different words from the handbook.
+- `mcp-csharp-sdk-docs.json`: 22 developer questions about the [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) documentation (30 pages, 556 chunks), each with the page that answers it, and 5 about topics the docs don't cover.
 
 When `DOCSRAG_RERANK_ENDPOINT` is set, it also measures hybrid search with [reranking](#reranking).
 
@@ -350,15 +350,19 @@ git -C /tmp/csharp-sdk checkout 64cfd66b147553d8cf953f9e2a374aae96014968
 dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json /tmp/csharp-sdk --details
 ```
 
-Results with Ollama and `nomic-embed-text`:
+Results with Ollama and `nomic-embed-text`, measured with 0.9.0:
 
-| Search mode | Handbook: right section first | SDK docs: right page first | SDK docs: right page in the top 3 | SDK docs: mean reciprocal rank |
-|---|---|---|---|---|
-| `vector` (0.1.0) | 14 of 14 | 11 of 22 | 15 of 22 | 0.61 |
-| `hybrid` (0.2.0) | 14 of 14 | 12 of 22 | 17 of 22 | 0.66 |
-| `hybrid` + reranking (0.8.0) | 13 of 14 | 18 of 22 | 20 of 22 | 0.88 |
+| Search mode | Handbook: right section first | SDK docs: right page first | SDK docs: right page in the top 3 | SDK docs: right page in the top 20 | SDK docs: mean reciprocal rank |
+|---|---|---|---|---|---|
+| `vector` | 14 of 14 | 11 of 22 | 15 of 22 | 21 of 22 | 0.61 |
+| `hybrid` | 14 of 14 | 12 of 22 | 17 of 22 | 22 of 22 | 0.66 |
+| `hybrid` + reranking | 13 of 14 | 19 of 22 | 20 of 22 | 22 of 22 | 0.91 |
 
-Keyword matching helps most when the question names the feature, such as cancellation, elicitation or completions. It can't help when the question shares no distinctive word with the answer. Reranking was measured with `bge-reranker-v2-m3` (Q4_K_M) served by llama.cpp on CPU. It helps most on the SDK docs, where many pages share the same vocabulary and the reranker can tell which one actually answers the question. On the handbook, which is already at 14 of 14, it moves one right answer from first to second place. Both sets are small, so treat these numbers as a direction, not a benchmark.
+Keyword matching helps most when the question names the feature, such as cancellation, elicitation or completions. It can't help when the question shares no distinctive word with the answer. Reranking was measured with `bge-reranker-v2-m3` (Q4_K_M) served by llama.cpp on CPU. It helps most on the SDK docs, where many pages share the same vocabulary and the reranker can tell which one actually answers the question. On the handbook, which is already at 14 of 14, it moves one right answer from first to second place. Both sets are small, so treat these numbers as a direction, not a benchmark. Before 0.9.0, the evaluation asked for 10 passages instead of 20, and reported 18 of 22 and 0.88 with reranking.
+
+The top 20 are the passages the reranker chooses from by default. Hybrid search has the right page among them for every SDK question, so the three that reranking still gets wrong are the reranker's own choices. For "How do I stop a tool when the user gives up waiting?", hybrid search puts the cancellation page first and the reranker moves it to fourth place. The evaluation warns when a rerank call fails or takes longer than the timeout, because the search then keeps its normal order and reranking looks worse than it is.
+
+**Questions with no answer.** `search_docs` always returns the nearest passages, even when the documents don't answer the question. The questions without an answer check whether a score cutoff could tell those cases apart, and it can't. The best passage for "Can I write my MCP server in F#?" scores 0.70, more than the median answerable SDK question (0.64). With hybrid search, a cutoff low enough to keep a result for every answerable question would catch only 1 of the 5 SDK questions without an answer, and 2 of the 6 for the handbook. So `search_docs` has no cutoff, and the assistant that reads the passages decides whether they answer the question.
 
 ```text
 src/DocsRagMcp/
