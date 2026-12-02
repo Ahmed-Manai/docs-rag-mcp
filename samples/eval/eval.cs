@@ -2,7 +2,12 @@
 
 // Measures search quality on a set of questions with known answers. Indexes a folder once, then asks
 // every question in each search mode and reports how often the expected page comes first (hit@1),
-// how often it is in the top 3 (hit@3) and the mean reciprocal rank (MRR).
+// how often it is in the top 3 (hit@3) and in the top 20 (recall@20), and the mean reciprocal rank
+// over the top 10 (MRR). A reranker reorders the best 20 passages by default, so recall@20 shows
+// whether the right page is there for it to find.
+//
+// Questions listed under "unanswerable" have no answer in the documents. For them, the evaluation
+// reports the score of the best passage, to show whether a score cutoff could tell them apart.
 //
 //   dotnet build
 //   dotnet run samples/eval/eval.cs -- samples/eval/handbook.json .
@@ -20,6 +25,9 @@ using System.Text.RegularExpressions;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
+const int Depth = 20;
+const int MrrDepth = 10;
+
 if (args.Length < 2)
 {
     Console.Error.WriteLine("Usage: dotnet run samples/eval/eval.cs -- <questions.json> <repository checkout> [--details]");
@@ -36,16 +44,19 @@ var questions = json.RootElement.GetProperty("questions").EnumerateArray()
     .Select(q => (Text: q.GetProperty("question").GetString()!,
                   Expected: q.GetProperty("expected").EnumerateArray().Select(e => e.GetString()!).ToArray()))
     .ToList();
+var unanswerable = json.RootElement.TryGetProperty("unanswerable", out var list)
+    ? list.EnumerateArray().Select(q => q.GetString()!).ToList()
+    : [];
 
 var project = Path.Combine(Directory.GetCurrentDirectory(), "src", "DocsRagMcp");
 var database = Path.Combine(Path.GetTempPath(), $"docs-rag-eval-{Guid.NewGuid():N}.db");
-var hitLine = new Regex(@"^\[(\d+)\] (.+?)(?: > (.*))? \(score [\d.]+\)$", RegexOptions.Multiline);
+var hitLine = new Regex(@"^\[(\d+)\] (.+?)(?: > (.*))? \(score (-?[\d.]+)\)$", RegexOptions.Multiline);
 
 try
 {
-    Console.WriteLine($"{questions.Count} questions, documents in {folder}\n");
-    Console.WriteLine("| Search mode | Right page first (hit@1) | Right page in top 3 (hit@3) | MRR |");
-    Console.WriteLine("|---|---|---|---|");
+    Console.WriteLine($"{questions.Count} questions and {unanswerable.Count} with no answer, documents in {folder}\n");
+    Console.WriteLine("| Search mode | Right page first (hit@1) | Right page in top 3 (hit@3) | Right page in top 20 (recall@20) | MRR |");
+    Console.WriteLine("|---|---|---|---|---|");
 
     var runs = new List<(string Name, string SearchMode, bool Rerank)> { ("vector", "vector", false), ("hybrid", "hybrid", false) };
     if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("DOCSRAG_RERANK_ENDPOINT")))
@@ -54,8 +65,13 @@ try
     }
 
     var details = new List<string>();
+    var topScores = new List<string>();
+    var warnings = new List<string>();
     foreach (var (mode, searchMode, rerank) in runs)
     {
+        // When reranking fails or times out, the server logs a warning and keeps the normal order,
+        // which would make reranking look worse than it is.
+        var rerankFailures = 0;
         await using var client = await McpClient.CreateAsync(new StdioClientTransport(new StdioClientTransportOptions
         {
             Name = "docs-rag-mcp",
@@ -63,33 +79,75 @@ try
             Arguments = ["run", "--no-build", "--project", project, "--", "--database", database, "--search-mode", searchMode],
             // An empty value turns reranking off for the runs without it.
             EnvironmentVariables = rerank ? null : new Dictionary<string, string?> { ["DOCSRAG_RERANK_ENDPOINT"] = string.Empty },
+            StandardErrorLines = line =>
+            {
+                if (line.Contains("Reranking failed", StringComparison.Ordinal))
+                {
+                    Interlocked.Increment(ref rerankFailures);
+                }
+            },
         }));
 
         // The first run builds the index; the others find every file unchanged and reuse it.
         await CallAsync(client, "index_folder", new() { ["path"] = folder });
 
-        int hit1 = 0, hit3 = 0;
+        int hit1 = 0, hit3 = 0, recall = 0;
         double reciprocalRanks = 0;
+        var answeredScores = new List<double>();
         foreach (var (text, expected) in questions)
         {
-            var output = await CallAsync(client, "search_docs", new() { ["query"] = text, ["topK"] = 10 });
+            var hits = await SearchAsync(client, text);
             // An expected answer is either a page ("guide.md") or a section of one ("guide.md > Setup").
-            var pages = hitLine.Matches(output)
-                .Select(m => (Page: Path.GetRelativePath(folder, m.Groups[2].Value).Replace('\\', '/'), Section: m.Groups[3].Value))
-                .Select(hit => (hit.Page, Full: hit.Section.Length == 0 ? hit.Page : $"{hit.Page} > {hit.Section}"))
-                .ToList();
-
-            var rank = pages.FindIndex(hit => expected.Contains(hit.Page) || expected.Contains(hit.Full)) + 1;
+            var rank = hits.FindIndex(hit => expected.Contains(hit.Page) || expected.Contains(hit.Full)) + 1;
             if (rank == 1) hit1++;
             if (rank is >= 1 and <= 3) hit3++;
-            if (rank > 0) reciprocalRanks += 1.0 / rank;
+            if (rank >= 1) recall++;
+            if (rank is >= 1 and <= MrrDepth) reciprocalRanks += 1.0 / rank;
+            answeredScores.Add(hits.FirstOrDefault().Score);
 
             details.Add(string.Create(CultureInfo.InvariantCulture,
-                $"{mode,-15} rank {(rank == 0 ? "-" : rank.ToString(CultureInfo.InvariantCulture)),2}  {text}  (top: {pages.FirstOrDefault().Full})"));
+                $"{mode,-15} rank {(rank == 0 ? "-" : rank.ToString(CultureInfo.InvariantCulture)),2}  {text}  (top: {hits.FirstOrDefault().Full})"));
         }
 
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"| {mode} | {hit1} of {questions.Count} | {hit3} of {questions.Count} | {reciprocalRanks / questions.Count:0.00} |"));
+            $"| {mode} | {hit1} of {questions.Count} | {hit3} of {questions.Count} | {recall} of {questions.Count} | {reciprocalRanks / questions.Count:0.00} |"));
+
+        if (unanswerable.Count > 0)
+        {
+            var noAnswerScores = new List<double>();
+            foreach (var text in unanswerable)
+            {
+                var top = (await SearchAsync(client, text)).FirstOrDefault();
+                noAnswerScores.Add(top.Score);
+                details.Add(string.Create(CultureInfo.InvariantCulture,
+                    $"{mode,-15} no answer, top score {top.Score:0.00}  {text}  (top: {top.Full})"));
+            }
+
+            // The highest cutoff that still keeps a result for every answerable question.
+            var cutoff = answeredScores.Min();
+            var rejected = noAnswerScores.Count(score => score < cutoff);
+            topScores.Add(string.Create(CultureInfo.InvariantCulture,
+                $"| {mode} | {answeredScores.Min():0.00} / {Median(answeredScores):0.00} | {Median(noAnswerScores):0.00} / {noAnswerScores.Max():0.00} | {rejected} of {unanswerable.Count} |"));
+        }
+
+        // Disposing the client stops the server, so every warning it logged has been read.
+        await client.DisposeAsync();
+        if (rerankFailures > 0)
+        {
+            var searches = questions.Count + unanswerable.Count;
+            warnings.Add(string.Create(CultureInfo.InvariantCulture,
+                $"Warning: reranking failed for {rerankFailures} of {searches} searches in the '{mode}' run, which kept the hybrid order. The reranker must answer within DOCSRAG_RERANK_TIMEOUT (30 seconds by default); see the server log."));
+        }
+    }
+
+    warnings.ForEach(warning => Console.WriteLine($"\n{warning}"));
+
+    if (topScores.Count > 0)
+    {
+        Console.WriteLine();
+        Console.WriteLine("| Search mode | Best passage score, answerable (lowest / median) | Best passage score, no answer (median / highest) | No-answer questions below every answerable one |");
+        Console.WriteLine("|---|---|---|---|");
+        topScores.ForEach(Console.WriteLine);
     }
 
     if (showDetails)
@@ -106,6 +164,23 @@ finally
     {
         File.Delete(file);
     }
+}
+
+async Task<List<(string Page, string Full, double Score)>> SearchAsync(McpClient client, string query)
+{
+    var output = await CallAsync(client, "search_docs", new() { ["query"] = query, ["topK"] = Depth });
+    return hitLine.Matches(output)
+        .Select(m => (Page: Path.GetRelativePath(folder, m.Groups[2].Value).Replace('\\', '/'), Section: m.Groups[3].Value,
+                      Score: double.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture)))
+        .Select(hit => (hit.Page, Full: hit.Section.Length == 0 ? hit.Page : $"{hit.Page} > {hit.Section}", hit.Score))
+        .ToList();
+}
+
+static double Median(List<double> values)
+{
+    var sorted = values.Order().ToList();
+    var middle = sorted.Count / 2;
+    return sorted.Count % 2 == 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 static async Task<string> CallAsync(McpClient client, string tool, Dictionary<string, object?> arguments)
