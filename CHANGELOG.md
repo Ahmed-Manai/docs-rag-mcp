@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 - 2026-12-03
 
 - `DOCSRAG_ALIASES` (`--aliases`): a text file of words people use for things the documents call something else, such as `middleware = filters`. When a question contains one of these words, the documents' terms are added to it before searching
 - `samples/eval/mcp-csharp-sdk-aliases.txt`: with these 4 lines, hybrid search puts the right page first for 25 of the 30 real questions instead of 21, and finds all 30 in the top 20. The written SDK questions rank as before
