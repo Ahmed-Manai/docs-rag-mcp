@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Index OpenDocument Text (`.odt`) files, splitting at outline levels 1 to 3.
+
 ## 0.9.0 - 2026-12-02
 
 - Hybrid search no longer counts a match on very common words as a full keyword match. SQLite gives a word found in half of the passages or more a BM25 weight of 0.000001, and keyword scores were divided by the best one, so when only such words matched, the best match still got the full keyword score. Keyword scores are now divided by at least 0.01. On both evaluation sets, every question is ranked as before
