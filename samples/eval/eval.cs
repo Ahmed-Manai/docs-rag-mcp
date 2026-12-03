@@ -1,10 +1,16 @@
 #:package ModelContextProtocol@2.4.0
+#:package Microsoft.ML.Tokenizers@3.0.0
+#:package Microsoft.ML.Tokenizers.Data.O200kBase@3.0.0
 
 // Measures search quality on a set of questions with known answers. Indexes a folder once, then asks
 // every question in each search mode and reports how often the expected page comes first (hit@1),
 // how often it is in the top 3 (hit@3) and in the top 20 (recall@20), and the mean reciprocal rank
 // over the top 10 (MRR). A reranker reorders the best 20 passages by default, so recall@20 shows
 // whether the right page is there for it to find.
+//
+// It also counts the tokens an assistant reads to reach the right page: the passages up to and
+// including the first right one, as search_docs returns them, counted with the GPT-4o tokenizer.
+// This is the context a smaller topK could save when the right page ranks higher.
 //
 // Questions listed under "unanswerable" have no answer in the documents. For them, the evaluation
 // reports the score of the best passage, to show whether a score cutoff could tell them apart.
@@ -22,6 +28,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.ML.Tokenizers;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 
@@ -50,6 +57,7 @@ var unanswerable = json.RootElement.TryGetProperty("unanswerable", out var list)
 
 var project = Path.Combine(Directory.GetCurrentDirectory(), "src", "DocsRagMcp");
 var database = Path.Combine(Path.GetTempPath(), $"docs-rag-eval-{Guid.NewGuid():N}.db");
+var tokenizer = TiktokenTokenizer.CreateForModel("gpt-4o");
 var hitLine = new Regex(@"^\[(\d+)\] (.+?)(?: > (.*))? \(score (-?[\d.]+)\)$", RegexOptions.Multiline);
 
 try
@@ -65,6 +73,7 @@ try
     }
 
     var details = new List<string>();
+    var contextNeeded = new List<string>();
     var topScores = new List<string>();
     var warnings = new List<string>();
     foreach (var (mode, searchMode, rerank) in runs)
@@ -94,6 +103,9 @@ try
         int hit1 = 0, hit3 = 0, recall = 0;
         double reciprocalRanks = 0;
         var answeredScores = new List<double>();
+        var ranksFound = new List<double>();
+        var tokensToAnswer = new List<double>();
+        var tokensForAll = new List<double>();
         foreach (var (text, expected) in questions)
         {
             var hits = await SearchAsync(client, text);
@@ -104,6 +116,12 @@ try
             if (rank >= 1) recall++;
             if (rank is >= 1 and <= MrrDepth) reciprocalRanks += 1.0 / rank;
             answeredScores.Add(hits.FirstOrDefault().Score);
+            tokensForAll.Add(hits.Sum(hit => hit.Tokens));
+            if (rank >= 1)
+            {
+                ranksFound.Add(rank);
+                tokensToAnswer.Add(hits.Take(rank).Sum(hit => hit.Tokens));
+            }
 
             details.Add(string.Create(CultureInfo.InvariantCulture,
                 $"{mode,-15} rank {(rank == 0 ? "-" : rank.ToString(CultureInfo.InvariantCulture)),2}  {text}  (top: {hits.FirstOrDefault().Full})"));
@@ -111,6 +129,12 @@ try
 
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"| {mode} | {hit1} of {questions.Count} | {hit3} of {questions.Count} | {recall} of {questions.Count} | {reciprocalRanks / questions.Count:0.00} |"));
+
+        if (ranksFound.Count > 0)
+        {
+            contextNeeded.Add(string.Create(CultureInfo.InvariantCulture,
+                $"| {mode} | {Median(ranksFound):0.#} / {ranksFound.Max():0} | {Median(tokensToAnswer):0} / {tokensToAnswer.Average():0} | {Median(tokensForAll):0} |"));
+        }
 
         if (unanswerable.Count > 0)
         {
@@ -142,6 +166,12 @@ try
 
     warnings.ForEach(warning => Console.WriteLine($"\n{warning}"));
 
+    Console.WriteLine();
+    Console.WriteLine($"Context needed, over the questions whose right page is in the top {Depth} (tokens counted with the GPT-4o tokenizer):\n");
+    Console.WriteLine($"| Search mode | Passages up to the right page (median / most) | Tokens up to the right page (median / mean) | Tokens for all {Depth} passages (median) |");
+    Console.WriteLine("|---|---|---|---|");
+    contextNeeded.ForEach(Console.WriteLine);
+
     if (topScores.Count > 0)
     {
         Console.WriteLine();
@@ -166,13 +196,17 @@ finally
     }
 }
 
-async Task<List<(string Page, string Full, double Score)>> SearchAsync(McpClient client, string query)
+async Task<List<(string Page, string Full, double Score, int Tokens)>> SearchAsync(McpClient client, string query)
 {
     var output = await CallAsync(client, "search_docs", new() { ["query"] = query, ["topK"] = Depth });
-    return hitLine.Matches(output)
-        .Select(m => (Page: Path.GetRelativePath(folder, m.Groups[2].Value).Replace('\\', '/'), Section: m.Groups[3].Value,
-                      Score: double.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture)))
-        .Select(hit => (hit.Page, Full: hit.Section.Length == 0 ? hit.Page : $"{hit.Page} > {hit.Section}", hit.Score))
+    var matches = hitLine.Matches(output);
+    // A passage is its header line and its text, up to the next passage.
+    return matches
+        .Select((m, i) => (Page: Path.GetRelativePath(folder, m.Groups[2].Value).Replace('\\', '/'), Section: m.Groups[3].Value,
+                           Score: double.Parse(m.Groups[4].Value, CultureInfo.InvariantCulture),
+                           Text: output[m.Index..(i + 1 < matches.Count ? matches[i + 1].Index : output.Length)]))
+        .Select(hit => (hit.Page, Full: hit.Section.Length == 0 ? hit.Page : $"{hit.Page} > {hit.Section}", hit.Score,
+                        Tokens: tokenizer.CountTokens(hit.Text.Trim())))
         .ToList();
 }
 
