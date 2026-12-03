@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.1 - 2026-12-04
 
 - `samples/eval/eval.cs` reports a 95% interval for each search mode and for its difference from hybrid search, from 10,000 resamples of the questions (bootstrap). Reranking's gain on the written SDK questions is +2 to +12, so it is real. On the real questions it is -2 to +6, so it may be no gain at all
 - It also lists the questions that no search mode finds in the top 20. Their answer usually uses other words, which `DOCSRAG_ALIASES` can map
