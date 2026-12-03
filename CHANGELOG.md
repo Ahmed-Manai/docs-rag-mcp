@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 - 2026-12-03
 
-- Index OpenDocument Text (`.odt`) files, splitting at outline levels 1 to 3.
+- Index OpenDocument Text (`.odt`) files, splitting at outline levels 1 to 3 (#18)
+- The release workflow keeps an existing GitHub release when it is re-run, so a release that failed while waiting for NuGet can finish with "Re-run failed jobs" (#25)
+- README: a Contributors section
+- No new dependency
 
 ## 0.9.0 - 2026-12-02
 

@@ -389,6 +389,14 @@ samples/                      sample documents, the smoke test and the search ev
 
 Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, pick a [good first issue](https://github.com/Ahmed-Manai/docs-rag-mcp/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), or share an idea in [Discussions](https://github.com/Ahmed-Manai/docs-rag-mcp/discussions).
 
+## Contributors
+
+Thanks to everyone who has contributed:
+
+- [@daocuong11](https://github.com/daocuong11): the `DOCSRAG_RERANK_TIMEOUT` setting (#20)
+- [@SACHHH05](https://github.com/SACHHH05): the Jina reranking example (#22)
+- [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21)
+
 ## License
 
 [MIT](LICENSE)
