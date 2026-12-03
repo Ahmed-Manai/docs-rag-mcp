@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.1 - 2026-12-03
 
 - `samples/eval/mcp-csharp-sdk-real-questions.json`: 30 questions about the MCP C# SDK docs taken word for word from the titles of its GitHub discussions and issues, each with a link to where it was asked, and 5 the docs don't answer. Hybrid search puts the right page first for 21 of them and reranking for 23. The 3 it never finds use words the docs don't, such as "middleware" for filters
 - `samples/eval/eval.cs` counts the tokens an assistant reads to reach the right page, with the GPT-4o tokenizer. On the SDK docs, reranking halves them (238 instead of 477 on average) and never puts the right page lower than 4th
