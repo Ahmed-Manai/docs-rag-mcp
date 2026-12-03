@@ -49,6 +49,23 @@ public sealed class HybridSearchTests : IDisposable
     }
 
     [Fact]
+    public async Task A_word_found_in_most_passages_is_not_a_strong_keyword_match()
+    {
+        // "guide" is in two of the three passages, so its BM25 score is close to 0. Scaled to the best
+        // keyword score, it would still lift the shorter passage above the better meaning match.
+        await _store.ReplaceSourceAsync(Doc("a.md"), "h1",
+        [
+            Chunk(0, "The setup guide lists every step to install the server on a new machine for the first time.", 1, 0, 0),
+            Chunk(1, "Style guide.", 0.99f, 0.141f, 0),
+            Filler(2),
+        ]);
+
+        var hits = await _store.SearchAsync(Query, topK: 1, keywords: "guide");
+
+        Assert.StartsWith("The setup guide", hits[0].Text);
+    }
+
+    [Fact]
     public async Task Hybrid_search_reports_the_cosine_similarity_as_the_score()
     {
         await _store.ReplaceSourceAsync(Doc("a.md"), "h1", [Chunk(0, "deploy with docker", 0.6f, 0.8f, 0)]);

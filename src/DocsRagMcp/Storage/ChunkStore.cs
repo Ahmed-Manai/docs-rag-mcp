@@ -74,6 +74,13 @@ public sealed class ChunkStore
     // How many of the best results from each ranking take part in the fusion.
     private const int MinCandidates = 50;
 
+    // Keyword scores are divided by the best one, but never by less than this. SQLite gives a word
+    // found in half of the passages or more a weight of 0.000001, so when only such words match, the
+    // best match would otherwise be scaled up to a full keyword score. Matches on words found in
+    // clearly fewer than half of the passages score far more than this, even among a few passages,
+    // so they are scaled as before.
+    private const double MinKeywordScale = 0.01;
+
     // A match in a heading (the chunk's location) counts twice as much as one in the body text.
     private const string Bm25 = "bm25(chunks_fts, 2.0, 1.0)";
 
@@ -353,7 +360,8 @@ public sealed class ChunkStore
     /// <summary>
     /// Ranks the candidates from both lists by a weighted sum of their vector and keyword scores.
     /// Cosine similarities are scaled so the candidates span 0..1, and BM25 scores are divided by the
-    /// best one; a candidate the keyword search didn't find gets a keyword score of 0.
+    /// best one, or by <see cref="MinKeywordScale"/> if the best one is lower; a candidate the keyword
+    /// search didn't find gets a keyword score of 0.
     /// </summary>
     private static IEnumerable<long> Blend(
         List<long> byVector, Dictionary<long, double> keywordScores, Dictionary<long, float> similarities)
@@ -361,13 +369,13 @@ public sealed class ChunkStore
         var candidates = byVector.Union(keywordScores.Keys).ToList();
         var lowest = candidates.Min(id => similarities[id]);
         var range = candidates.Max(id => similarities[id]) - lowest;
-        var bestKeyword = keywordScores.Values.Max();
+        var keywordScale = Math.Max(keywordScores.Values.Max(), MinKeywordScale);
 
         return candidates
             .Select(id =>
             {
                 var vector = range > 0 ? (similarities[id] - lowest) / range : 1.0;
-                var keyword = bestKeyword > 0 ? keywordScores.GetValueOrDefault(id) / bestKeyword : 0.0;
+                var keyword = keywordScores.GetValueOrDefault(id) / keywordScale;
                 return (Id: id, Score: (VectorWeight * vector) + ((1 - VectorWeight) * keyword));
             })
             .OrderByDescending(candidate => candidate.Score)
