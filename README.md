@@ -336,10 +336,11 @@ dotnet run samples/smoke.cs -- "How much can I spend on a hotel in Paris?"
 
 ### Measuring search quality
 
-`samples/eval/` holds two sets of questions with known answers. The evaluation indexes the documents once and asks every question in both search modes, for 20 passages each time:
+`samples/eval/` holds three sets of questions with known answers. The evaluation indexes the documents once and asks every question in both search modes, for 20 passages each time:
 
 - `handbook.json`: 14 employee questions about the sample handbook, each with the section that answers it, and 6 about topics the handbook doesn't cover. Most use different words from the handbook.
 - `mcp-csharp-sdk-docs.json`: 22 developer questions about the [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) documentation (30 pages, 556 chunks), each with the page that answers it, and 5 about topics the docs don't cover.
+- `mcp-csharp-sdk-real-questions.json`: 30 questions about the same docs that developers actually asked, copied word for word from the titles of the SDK's GitHub discussions and issues, typos included. Each has the page that answers it and a link to where it was asked, and 5 more real questions aren't covered by the docs.
 
 When `DOCSRAG_RERANK_ENDPOINT` is set, it also measures hybrid search with [reranking](#reranking).
 
@@ -349,6 +350,7 @@ dotnet run samples/eval/eval.cs -- samples/eval/handbook.json .
 git clone https://github.com/modelcontextprotocol/csharp-sdk /tmp/csharp-sdk
 git -C /tmp/csharp-sdk checkout 64cfd66b147553d8cf953f9e2a374aae96014968
 dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json /tmp/csharp-sdk --details
+dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-real-questions.json /tmp/csharp-sdk --details
 ```
 
 Results with Ollama and `nomic-embed-text`, measured with 0.9.0:
@@ -362,6 +364,20 @@ Results with Ollama and `nomic-embed-text`, measured with 0.9.0:
 Keyword matching helps most when the question names the feature, such as cancellation, elicitation or completions. It can't help when the question shares no distinctive word with the answer. Reranking was measured with `bge-reranker-v2-m3` (Q4_K_M) served by llama.cpp on CPU. It helps most on the SDK docs, where many pages share the same vocabulary and the reranker can tell which one actually answers the question. On the handbook, which is already at 14 of 14, it moves one right answer from first to second place. Both sets are small, so treat these numbers as a direction, not a benchmark. Before 0.9.0, the evaluation asked for 10 passages instead of 20, and reported 18 of 22 and 0.88 with reranking.
 
 The top 20 are the passages the reranker chooses from by default. Hybrid search has the right page among them for every SDK question, so the three that reranking still gets wrong are the reranker's own choices. For "How do I stop a tool when the user gives up waiting?", hybrid search puts the cancellation page first and the reranker moves it to fourth place. The evaluation warns when a rerank call fails or takes longer than the timeout, because the search then keeps its normal order and reranking looks worse than it is.
+
+**Real questions.** The SDK questions above were written while reading the docs. The real ones weren't, and they behave differently:
+
+| Search mode | Right page first | Right page in the top 3 | Right page in the top 20 | Mean reciprocal rank |
+|---|---|---|---|---|
+| `vector` | 21 of 30 | 23 of 30 | 26 of 30 | 0.75 |
+| `hybrid` | 21 of 30 | 23 of 30 | 27 of 30 | 0.75 |
+| `hybrid` + reranking | 23 of 30 | 24 of 30 | 27 of 30 | 0.80 |
+
+Many real questions are short and reuse the docs' own terms, such as "Subscribe to Resources" or "Logging on server", so plain vector search already gets most of them. Reranking adds 2 right answers instead of 7. The 3 questions that no mode finds in the top 20 use words the docs don't: two ask for a "middleware" to count or intercept tool calls, which the docs call filters, and "In-proc MCP server." is what the docs call the in-memory transport. Reranking can only reorder passages that were found, so it can't fix that.
+
+**Context needed.** The evaluation also counts the tokens an assistant reads to reach the right page, using the GPT-4o tokenizer. On the SDK docs, 20 passages are about 3,100 tokens, and the right page is usually the first passage. Without reranking the right page is sometimes much lower, up to 12th place, and reaching it takes 477 tokens on average. With reranking it is never lower than 4th, and it takes 238 tokens on average, half as many. So with reranking, a `topK` of 4 would have been enough for every SDK question. On the real questions it would take 6.
+
+**How many passages to rerank.** On the SDK docs, reranking 10 or 40 passages instead of the default 20 gives exactly the same results: the right page is already in the top 10 for the questions reranking gets wrong, and the reranker still prefers another page. On the real questions, 10 passages also give the same results as 20. With 40, the reranker reaches two of the questions that use different words from the docs: the "middleware" question about counting tool calls moves to 2nd place and "In-proc MCP server." to 5th, so 29 of 30 right pages are in the top 20 instead of 27. But the extra passages also push other right pages down: 22 come first instead of 23, and the mean reciprocal rank stays at 0.80. So the default stays at 20. Reranking 40 passages takes about twice as long as 20.
 
 **Questions with no answer.** `search_docs` always returns the nearest passages, even when the documents don't answer the question. The questions without an answer check whether a score cutoff could tell those cases apart, and it can't. The best passage for "Can I write my MCP server in F#?" scores 0.70, more than the median answerable SDK question (0.64). With hybrid search, a cutoff low enough to keep a result for every answerable question would catch only 1 of the 5 SDK questions without an answer, and 2 of the 6 for the handbook. So `search_docs` has no cutoff, and the assistant that reads the passages decides whether they answer the question.
 

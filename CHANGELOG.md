@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `samples/eval/mcp-csharp-sdk-real-questions.json`: 30 questions about the MCP C# SDK docs taken word for word from the titles of its GitHub discussions and issues, each with a link to where it was asked, and 5 the docs don't answer. Hybrid search puts the right page first for 21 of them and reranking for 23. The 3 it never finds use words the docs don't, such as "middleware" for filters
+- `samples/eval/eval.cs` counts the tokens an assistant reads to reach the right page, with the GPT-4o tokenizer. On the SDK docs, reranking halves them (238 instead of 477 on average) and never puts the right page lower than 4th
+- The README gives the results for 10 and 40 reranked passages. On the SDK docs they are the same as for 20. On the real questions, 40 brings 2 more right pages into the top 20 but puts one fewer first, so the default stays at 20
+- The evaluation uses `Microsoft.ML.Tokenizers` to count tokens. The server has no new dependency
+
 ## 0.10.0 - 2026-12-03
 
 - Index OpenDocument Text (`.odt`) files, splitting at outline levels 1 to 3 (#18)
