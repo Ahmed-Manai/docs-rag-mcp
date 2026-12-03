@@ -80,14 +80,17 @@ public sealed class DocsTools(
             }
 
             topK = Math.Clamp(topK, 1, MaxResults);
-            var vector = await embeddingGenerator.GenerateVectorAsync(query, cancellationToken: cancellationToken);
-            var keywords = options.SearchMode == SearchMode.Hybrid ? query : null;
+            // When the question uses a word the documents don't, such as "middleware" for filters,
+            // the documents' own terms from DOCSRAG_ALIASES are added to it.
+            var searchText = options.Aliases.Expand(query);
+            var vector = await embeddingGenerator.GenerateVectorAsync(searchText, cancellationToken: cancellationToken);
+            var keywords = options.SearchMode == SearchMode.Hybrid ? searchText : null;
             var hits = await store.SearchAsync(
                 vector, topK, within, keywords, limit: reranker.CandidatesFor(topK), cancellationToken);
 
             // With a reranker, the best candidates are reordered by a cross-encoder model. Without
             // one, or when it fails, the search order is kept.
-            hits = await reranker.RerankAsync(query, hits, topK, cancellationToken);
+            hits = await reranker.RerankAsync(searchText, hits, topK, cancellationToken);
 
             return hits.Count == 0 ? "No matching passages found." : FormatHits(query, hits);
         });

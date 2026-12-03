@@ -44,6 +44,7 @@ public sealed record DocsRagOptions
         ["--rerank-model"] = "RERANK_MODEL",
         ["--rerank-candidates"] = "RERANK_CANDIDATES",
         ["--rerank-timeout"] = "RERANK_TIMEOUT",
+        ["--aliases"] = "ALIASES",
     };
 
     /// <summary>The most search results that can be sent to the reranker at once.</summary>
@@ -86,6 +87,9 @@ public sealed record DocsRagOptions
 
     /// <summary>How long a rerank call may take, in seconds, before the normal ranking is used instead.</summary>
     public TimeSpan RerankTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Words people use for things the documents call something else, added to questions before searching.</summary>
+    public QueryAliases Aliases { get; init; } = QueryAliases.None;
 
     /// <summary>
     /// Identifies the embedding model, so an index is never searched with vectors from a different model.
@@ -187,6 +191,9 @@ public sealed record DocsRagOptions
             throw new DocsRagConfigurationException("DOCSRAG_RERANK_TIMEOUT must be at least 1 second.");
         }
 
+        var aliasesPath = Value(config, "ALIASES");
+        var aliases = aliasesPath is null ? QueryAliases.None : QueryAliases.Load(PathUtils.Normalize(aliasesPath));
+
         var allowedPaths = (Value(config, "ALLOWED_PATHS") ?? string.Empty)
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(PathUtils.Normalize)
@@ -209,6 +216,7 @@ public sealed record DocsRagOptions
             RerankApiKey = Value(config, "RERANK_API_KEY"),
             RerankCandidates = rerankCandidates,
             RerankTimeout = TimeSpan.FromSeconds(rerankTimeoutSeconds),
+            Aliases = aliases,
         };
     }
 

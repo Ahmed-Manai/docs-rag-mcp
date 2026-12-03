@@ -1,0 +1,6 @@
+# Words developers use for things the MCP C# SDK docs call something else.
+# Each line: words people use = words in the documents. Used with DOCSRAG_ALIASES.
+middleware, interceptor = filters
+in-proc, in-process, in process = in-memory transport
+load balancer, multiple instances, multi instances = stateless mode
+http headers, query string = HttpContext

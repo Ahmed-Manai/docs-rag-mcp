@@ -121,7 +121,7 @@ public class DocsRagOptionsTests
         [
             "--provider", "openai", "--model", "text-embedding-3-large", "--chunk-size", "800",
             "--rerank-endpoint", "http://localhost:8012/v1/rerank", "--rerank-model", "bge-reranker-v2-m3", "--rerank-candidates", "10",
-            "--rerank-timeout", "45",
+            "--rerank-timeout", "45", "--aliases", "aliases.txt",
         ]);
 
         Assert.Equal("openai", config["PROVIDER"]);
@@ -131,6 +131,26 @@ public class DocsRagOptionsTests
         Assert.Equal("bge-reranker-v2-m3", config["RERANK_MODEL"]);
         Assert.Equal("10", config["RERANK_CANDIDATES"]);
         Assert.Equal("45", config["RERANK_TIMEOUT"]);
+        Assert.Equal("aliases.txt", config["ALIASES"]);
+    }
+
+    [Fact]
+    public void Aliases_are_read_from_the_file_set_in_DOCSRAG_ALIASES()
+    {
+        Assert.Equal(0, Parse().Aliases.Count);
+
+        var path = Path.Combine(Path.GetTempPath(), $"aliases-{Guid.NewGuid():N}.txt");
+        File.WriteAllText(path, "middleware = filters");
+        try
+        {
+            Assert.Equal("Add a middleware filters", Parse(("ALIASES", path)).Aliases.Expand("Add a middleware"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        Assert.Throws<DocsRagConfigurationException>(() => Parse(("ALIASES", path)));
     }
 
     private static DocsRagOptions Parse(params (string Key, string Value)[] settings) =>
