@@ -78,6 +78,10 @@
           "name": "DOCSRAG_RERANK_TIMEOUT",
           "description": "How long a rerank call may take, in seconds, before the normal ranking is used instead. Must be at least 1. Defaults to 30.",
           "default": "30"
+        },
+        {
+          "name": "DOCSRAG_ALIASES",
+          "description": "Path of a text file of words people use for things your documents call something else, one 'middleware = filters' line each. The documents' terms are added to a question that uses one of these words."
         }
       ]
     }

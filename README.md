@@ -227,6 +227,7 @@ Settings come from environment variables (or the matching command-line switch, s
 | `DOCSRAG_RERANK_API_KEY` | | Key for the rerank service, sent as a bearer token. Read from the environment only, never from the command line |
 | `DOCSRAG_RERANK_CANDIDATES` | `20` | How many of the best passages are sent to the reranker, from 1 to 100. At least `topK` are always sent |
 | `DOCSRAG_RERANK_TIMEOUT` | `30` | How long a rerank call may take, in seconds, before the normal ranking is used instead. Must be at least 1 |
+| `DOCSRAG_ALIASES` | none | A text file of words people use for things your documents call something else, such as `middleware = filters`. See [Aliases](#aliases) |
 
 ### OpenAI
 
@@ -296,6 +297,18 @@ For [Jina AI](https://jina.ai/reranker/), set the endpoint, model and your Jina 
 ```
 
 If the reranker can't be reached, answers with an error or takes longer than `DOCSRAG_RERANK_TIMEOUT` (30 seconds by default), the server logs a warning and returns the passages in their usual order, so a search never fails because of it. On CPU, reranking 20 passages with `bge-reranker-v2-m3` (Q4_K_M) took about 25 seconds on 4 cores and 43 seconds on 2. On a slow machine, raise `DOCSRAG_RERANK_TIMEOUT`, lower `DOCSRAG_RERANK_CANDIDATES`, or use a GPU or a hosted service. The score shown next to each passage is still its cosine similarity, not the reranker's score.
+
+### Aliases
+
+Search can't find a page when the question uses a word the documents never do, for example "middleware" when the documents say "filters". Reranking doesn't help, because it only reorders the passages that were found. `DOCSRAG_ALIASES` (`--aliases`) points to a text file that maps the words people use to the words in your documents:
+
+```text
+# words people use = words in the documents
+middleware, interceptor = filters
+in-proc, in-process = in-memory transport
+```
+
+When a question contains a word or phrase from the left side, as a whole word and in any case, the words on the right are added to it before searching, so vector search, keyword search and reranking all see them. Lines that start with `#` are comments. The file is read when the server starts. [`samples/eval/mcp-csharp-sdk-aliases.txt`](samples/eval/mcp-csharp-sdk-aliases.txt) is the one used for the MCP C# SDK docs [below](#measuring-search-quality).
 
 ## Privacy and security
 
@@ -374,6 +387,8 @@ The top 20 are the passages the reranker chooses from by default. Hybrid search 
 | `hybrid` + reranking | 23 of 30 | 24 of 30 | 27 of 30 | 0.80 |
 
 Many real questions are short and reuse the docs' own terms, such as "Subscribe to Resources" or "Logging on server", so plain vector search already gets most of them. Reranking adds 2 right answers instead of 7. The 3 questions that no mode finds in the top 20 use words the docs don't: two ask for a "middleware" to count or intercept tool calls, which the docs call filters, and "In-proc MCP server." is what the docs call the in-memory transport. Reranking can only reorder passages that were found, so it can't fix that.
+
+**Aliases.** With the 4-line [alias file](samples/eval/mcp-csharp-sdk-aliases.txt) for the SDK docs (`DOCSRAG_ALIASES=samples/eval/mcp-csharp-sdk-aliases.txt`), hybrid search without reranking finds the right page in the top 20 for all 30 real questions and puts it first for 25 instead of 21. The mean reciprocal rank goes from 0.75 to 0.88. The two "middleware" questions and both in-process questions move to first place. The written SDK questions rank exactly as before. The aliases were written after looking at the questions search missed, so this shows what an alias file does for words you know people use, not how well a list written in advance would guess them.
 
 **Context needed.** The evaluation also counts the tokens an assistant reads to reach the right page, using the GPT-4o tokenizer. On the SDK docs, 20 passages are about 3,100 tokens, and the right page is usually the first passage. Without reranking the right page is sometimes much lower, up to 12th place, and reaching it takes 477 tokens on average. With reranking it is never lower than 4th, and it takes 238 tokens on average, half as many. So with reranking, a `topK` of 4 would have been enough for every SDK question. On the real questions it would take 6.
 
