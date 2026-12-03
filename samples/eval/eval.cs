@@ -12,6 +12,11 @@
 // including the first right one, as search_docs returns them, counted with the GPT-4o tokenizer.
 // This is the context a smaller topK could save when the right page ranks higher.
 //
+// With a few dozen questions, one question more or less is several points, so the evaluation also
+// resamples the questions (bootstrap) and reports a 95% interval for each mode and for its
+// difference from hybrid search. It lists the questions that no mode finds in the top 20: their
+// answer usually uses other words than the question, which DOCSRAG_ALIASES can map.
+//
 // Questions listed under "unanswerable" have no answer in the documents. For them, the evaluation
 // reports the score of the best passage, to show whether a score cutoff could tell them apart.
 //
@@ -34,6 +39,7 @@ using ModelContextProtocol.Protocol;
 
 const int Depth = 20;
 const int MrrDepth = 10;
+const int Resamples = 10_000;
 
 if (args.Length < 2)
 {
@@ -73,6 +79,7 @@ try
     }
 
     var details = new List<string>();
+    var ranksByMode = new List<(string Mode, int[] Ranks)>();
     var contextNeeded = new List<string>();
     var topScores = new List<string>();
     var warnings = new List<string>();
@@ -106,6 +113,8 @@ try
         var ranksFound = new List<double>();
         var tokensToAnswer = new List<double>();
         var tokensForAll = new List<double>();
+        var ranks = new int[questions.Count];
+        var index = 0;
         foreach (var (text, expected) in questions)
         {
             var hits = await SearchAsync(client, text);
@@ -114,6 +123,7 @@ try
             if (rank == 1) hit1++;
             if (rank is >= 1 and <= 3) hit3++;
             if (rank >= 1) recall++;
+            ranks[index++] = rank;
             if (rank is >= 1 and <= MrrDepth) reciprocalRanks += 1.0 / rank;
             answeredScores.Add(hits.FirstOrDefault().Score);
             tokensForAll.Add(hits.Sum(hit => hit.Tokens));
@@ -127,6 +137,7 @@ try
                 $"{mode,-15} rank {(rank == 0 ? "-" : rank.ToString(CultureInfo.InvariantCulture)),2}  {text}  (top: {hits.FirstOrDefault().Full})"));
         }
 
+        ranksByMode.Add((mode, ranks));
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"| {mode} | {hit1} of {questions.Count} | {hit3} of {questions.Count} | {recall} of {questions.Count} | {reciprocalRanks / questions.Count:0.00} |"));
 
@@ -172,6 +183,37 @@ try
     Console.WriteLine("|---|---|---|---|");
     contextNeeded.ForEach(Console.WriteLine);
 
+    // The same questions are resampled with replacement for every mode, so the difference between
+    // two modes is compared question by question.
+    var random = new Random(42);
+    var samples = Enumerable.Range(0, Resamples)
+        .Select(_ => Enumerable.Range(0, questions.Count).Select(_ => random.Next(questions.Count)).ToArray())
+        .ToList();
+    var hybridRanks = ranksByMode.Find(run => run.Mode == "hybrid").Ranks;
+    Console.WriteLine();
+    Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"95% intervals from {Resamples} resamples of the questions (bootstrap):\n"));
+    Console.WriteLine("| Search mode | Right page first | MRR | Right page first, compared with hybrid |");
+    Console.WriteLine("|---|---|---|---|");
+    foreach (var (mode, ranks) in ranksByMode)
+    {
+        var firsts = samples.Select(sample => (double)sample.Count(i => ranks[i] == 1)).ToList();
+        var mrrs = samples.Select(sample => sample.Average(i => ranks[i] is >= 1 and <= MrrDepth ? 1.0 / ranks[i] : 0)).ToList();
+        var compared = hybridRanks is null || mode == "hybrid"
+            ? "-"
+            : Interval(samples.Select(sample => (double)(sample.Count(i => ranks[i] == 1) - sample.Count(i => hybridRanks[i] == 1))).ToList(), "+0;-0;0");
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"| {mode} | {Interval(firsts, "0")} of {questions.Count} | {Interval(mrrs, "0.00")} | {compared} |"));
+    }
+
+    var neverFound = questions.Where((_, i) => ranksByMode.TrueForAll(run => run.Ranks[i] == 0)).ToList();
+    if (neverFound.Count > 0)
+    {
+        Console.WriteLine();
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"Not in the top {Depth} in any search mode. The documents probably use other words for what these ask, which DOCSRAG_ALIASES can map:\n"));
+        neverFound.ForEach(question => Console.WriteLine($"- {question.Text}"));
+    }
+
     if (topScores.Count > 0)
     {
         Console.WriteLine();
@@ -208,6 +250,15 @@ async Task<List<(string Page, string Full, double Score, int Tokens)>> SearchAsy
         .Select(hit => (hit.Page, Full: hit.Section.Length == 0 ? hit.Page : $"{hit.Page} > {hit.Section}", hit.Score,
                         Tokens: tokenizer.CountTokens(hit.Text.Trim())))
         .ToList();
+}
+
+// The middle 95% of the resampled results.
+static string Interval(List<double> values, string format)
+{
+    var sorted = values.Order().ToList();
+    var low = sorted[(int)Math.Floor(0.025 * (sorted.Count - 1))];
+    var high = sorted[(int)Math.Ceiling(0.975 * (sorted.Count - 1))];
+    return $"{low.ToString(format, CultureInfo.InvariantCulture)} to {high.ToString(format, CultureInfo.InvariantCulture)}";
 }
 
 static double Median(List<double> values)

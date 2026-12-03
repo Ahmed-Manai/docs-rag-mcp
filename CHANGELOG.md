@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `samples/eval/eval.cs` reports a 95% interval for each search mode and for its difference from hybrid search, from 10,000 resamples of the questions (bootstrap). Reranking's gain on the written SDK questions is +2 to +12, so it is real. On the real questions it is -2 to +6, so it may be no gain at all
+- It also lists the questions that no search mode finds in the top 20. Their answer usually uses other words, which `DOCSRAG_ALIASES` can map
+- No new dependency
+
 ## 0.11.0 - 2026-12-03
 
 - `DOCSRAG_ALIASES` (`--aliases`): a text file of words people use for things the documents call something else, such as `middleware = filters`. When a question contains one of these words, the documents' terms are added to it before searching
