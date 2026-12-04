@@ -403,6 +403,33 @@ Many real questions are short and reuse the docs' own terms, such as "Subscribe 
 
 The gap between the best passage and the best passage from another page does better on the handbook: every answerable question has a gap of at least 0.06, and 5 of the 6 questions without an answer stay below that. On the SDK docs it doesn't help, because many pages cover overlapping topics: the median gap is 0.04 for answerable questions and the same for the others, and none of the questions without an answer stays below every answerable one. A gap cutoff could work for documents with clearly separate topics, but not as a default.
 
+### Measuring your own documents
+
+The evaluation works on any folder. Write a JSON file like the ones in `samples/eval/`, with the folder relative to the path you pass as the second argument:
+
+```json
+{
+  "source": { "folder": "docs" },
+  "questions": [
+    { "question": "How do I rotate the API key?", "expected": ["security/keys.md"] },
+    { "question": "Can I expense a taxi?", "expected": ["travel.md > Taxis"] }
+  ],
+  "unanswerable": ["Do we have a gym?"]
+}
+```
+
+`expected` lists the pages, or `page > heading` sections, that answer each question. A result counts as right if it matches any of them. Then run `dotnet run samples/eval/eval.cs -- my-questions.json /path/to/repository --details`, with the same `DOCSRAG_*` settings the server uses.
+
+What the sets above showed:
+
+- **Collect real questions.** Questions written while reading the documents reuse their words. Real ones, from issues, support tickets or chat, are shorter and sometimes use words the documents never do. On the SDK docs, reranking added 7 right answers on written questions and 2 on real ones.
+- **Look at the interval, not just the count.** With 20 to 30 questions, a difference of 2 or 3 is usually inside the 95% interval the evaluation prints.
+- **Fix missing words with aliases, not ranking.** The questions the evaluation lists as found by no mode usually ask with other words than the documents. Map those words with [`DOCSRAG_ALIASES`](#aliases), then add guard questions that use the same words in another meaning, and check that they don't drop.
+- **Don't rely on a score cutoff.** Add a few questions your documents don't answer. Neither the top score nor the gap to the next page separated them from answerable ones on the SDK docs, so the assistant has to judge.
+- **Check that reranking actually ran.** On a slow machine, rerank calls can time out and fall back to the normal order. The evaluation warns about it.
+
+### Project layout
+
 ```text
 src/DocsRagMcp/
   Program.cs                  host, dependency injection, MCP server setup
