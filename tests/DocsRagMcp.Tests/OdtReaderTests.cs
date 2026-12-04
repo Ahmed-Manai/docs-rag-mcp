@@ -69,6 +69,70 @@ public sealed class OdtReaderTests : IDisposable
     }
 
     [Fact]
+    public void List_items_are_kept_together_without_duplicating_nested_items()
+    {
+        var path = WriteOdt("lists.odt", """
+            <text:h text:outline-level="1">Travel</text:h>
+            <text:list>
+              <text:list-item><text:p>Book early.</text:p><text:p>Use the guide.</text:p>
+                <text:list><text:list-item><text:p>Check dates.</text:p></text:list-item></text:list>
+              </text:list-item>
+              <text:list-item><text:p>Bring ID.</text:p></text:list-item>
+            </text:list>
+            <text:p>Done.</text:p>
+            """);
+
+        var part = Assert.Single(DocumentReader.Read(path));
+        Assert.Equal(("Travel", "Travel\n\n- Book early. Use the guide.\n- Check dates.\n- Bring ID.\n\nDone."), (part.Location, part.Text));
+    }
+
+    [Fact]
+    public void Table_rows_keep_cells_and_multiple_paragraphs_together()
+    {
+        var path = WriteOdt("table.odt", """
+            <text:h text:outline-level="1">Limits</text:h>
+            <table:table>
+              <table:table-header-rows>
+                <table:table-row>
+                  <table:table-cell><text:p>City</text:p></table:table-cell>
+                  <table:table-cell><text:p>Note</text:p></table:table-cell>
+                  <table:table-cell><text:p>Limit</text:p></table:table-cell>
+                </table:table-row>
+              </table:table-header-rows>
+              <table:table-row>
+                <table:table-cell><text:p>Paris</text:p></table:table-cell>
+                <table:table-cell><text:p/></table:table-cell>
+                <table:table-cell><text:p>220 EUR</text:p><text:p>per night</text:p></table:table-cell>
+              </table:table-row>
+            </table:table>
+            <text:h text:outline-level="2">Other</text:h>
+            <text:p>Details.</text:p>
+            """);
+
+        Assert.Collection(DocumentReader.Read(path),
+            part => Assert.Equal(("Limits", "Limits\n\nCity | Note | Limit\nParis |  | 220 EUR per night"), (part.Location, part.Text)),
+            part => Assert.Equal(("Other", "Other\n\nDetails."), (part.Location, part.Text)));
+    }
+
+    [Fact]
+    public void Lists_and_tables_do_not_index_annotations_or_tracked_changes()
+    {
+        var path = WriteOdt("excluded.odt", """
+            <text:tracked-changes><text:changed-region><text:deletion>
+              <text:list><text:list-item><text:p>Deleted</text:p></text:list-item></text:list>
+            </text:deletion></text:changed-region></text:tracked-changes>
+            <text:list><text:list-item><text:p>Visible<office:annotation><text:p>Hidden</text:p></office:annotation></text:p></text:list-item></text:list>
+            <table:table><table:table-row>
+              <table:table-cell><text:p>Paris</text:p></table:table-cell>
+              <table:table-cell><text:p>220<text:s text:c="2147483647"/>EUR</text:p></table:table-cell>
+            </table:table-row></table:table>
+            """);
+
+        var part = Assert.Single(DocumentReader.Read(path));
+        Assert.Equal("- Visible\n\nParis | 220  EUR", part.Text);
+    }
+
+    [Fact]
     public void Missing_content_is_rejected()
     {
         var path = _folder.Combine("missing.odt");
@@ -100,7 +164,7 @@ public sealed class OdtReaderTests : IDisposable
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         using var writer = new StreamWriter(zip.CreateEntry("content.xml").Open());
         writer.Write($"""
-            {prefix}<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">
+            {prefix}<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0">
               <office:body><office:text>{body}</office:text></office:body>
             </office:document-content>
             """);
