@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.1 - 2026-12-04
+
+- The README explains how to measure search quality on your own documents: the question file format, the command, and what the evaluations so far showed (#35)
+- The server itself is unchanged
+
 ## 0.12.0 - 2026-12-04
 
 - `index_folder` and `list_sources` name the words from `DOCSRAG_ALIASES` that no passage contains, for example after the documents renamed something, since the aliases that add them can't find anything
