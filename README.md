@@ -26,7 +26,7 @@ Point it at a folder of Markdown, text, HTML, Word, OpenDocument Text or PDF fil
 - **Indexed files are MCP resources**: clients can list them and attach a whole document to the conversation
 - **Reads HTML too**: saved web pages and generated docs sites are split at their headings, without scripts, styles, menus, headers and footers
 - **Reads Word documents**: `.docx` files are split at their Title and Heading 1 to 3 paragraphs, in any language version of Word, with lists and tables kept readable
-- **Reads OpenDocument Text documents**: `.odt` files are split at outline levels 1 to 3, with paragraph text preserved
+- **Reads OpenDocument Text documents**: `.odt` files are split at outline levels 1 to 3, with lists and tables kept readable
 - **Ignores front matter**: YAML front matter from Jekyll, Hugo, Docusaurus or Obsidian is left out of the index, and its `title` names the text before the first heading
 - **Hybrid search**: ranks by meaning and by keywords, so exact terms such as API names and error codes are found too
 - **Optional reranking**: a cross-encoder model, run locally with llama.cpp or as a service such as Cohere or Jina, can reorder the best passages
