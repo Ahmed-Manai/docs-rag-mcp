@@ -18,7 +18,9 @@
 // answer usually uses other words than the question, which DOCSRAG_ALIASES can map.
 //
 // Questions listed under "unanswerable" have no answer in the documents. For them, the evaluation
-// reports the score of the best passage, to show whether a score cutoff could tell them apart.
+// reports the score of the best passage, to show whether a score cutoff could tell them apart. It
+// also reports the gap between the best passage and the best one from another page: when the
+// documents answer a question, the right page might stand out more than any page does otherwise.
 //
 //   dotnet build
 //   dotnet run samples/eval/eval.cs -- samples/eval/handbook.json .
@@ -82,6 +84,7 @@ try
     var ranksByMode = new List<(string Mode, int[] Ranks)>();
     var contextNeeded = new List<string>();
     var topScores = new List<string>();
+    var topGaps = new List<string>();
     var warnings = new List<string>();
     foreach (var (mode, searchMode, rerank) in runs)
     {
@@ -110,6 +113,7 @@ try
         int hit1 = 0, hit3 = 0, recall = 0;
         double reciprocalRanks = 0;
         var answeredScores = new List<double>();
+        var answeredGaps = new List<double>();
         var ranksFound = new List<double>();
         var tokensToAnswer = new List<double>();
         var tokensForAll = new List<double>();
@@ -126,6 +130,7 @@ try
             ranks[index++] = rank;
             if (rank is >= 1 and <= MrrDepth) reciprocalRanks += 1.0 / rank;
             answeredScores.Add(hits.FirstOrDefault().Score);
+            answeredGaps.Add(Gap(hits));
             tokensForAll.Add(hits.Sum(hit => hit.Tokens));
             if (rank >= 1)
             {
@@ -150,10 +155,13 @@ try
         if (unanswerable.Count > 0)
         {
             var noAnswerScores = new List<double>();
+            var noAnswerGaps = new List<double>();
             foreach (var text in unanswerable)
             {
-                var top = (await SearchAsync(client, text)).FirstOrDefault();
+                var found = await SearchAsync(client, text);
+                var top = found.FirstOrDefault();
                 noAnswerScores.Add(top.Score);
+                noAnswerGaps.Add(Gap(found));
                 details.Add(string.Create(CultureInfo.InvariantCulture,
                     $"{mode,-15} no answer, top score {top.Score:0.00}  {text}  (top: {top.Full})"));
             }
@@ -163,6 +171,8 @@ try
             var rejected = noAnswerScores.Count(score => score < cutoff);
             topScores.Add(string.Create(CultureInfo.InvariantCulture,
                 $"| {mode} | {answeredScores.Min():0.00} / {Median(answeredScores):0.00} | {Median(noAnswerScores):0.00} / {noAnswerScores.Max():0.00} | {rejected} of {unanswerable.Count} |"));
+            topGaps.Add(string.Create(CultureInfo.InvariantCulture,
+                $"| {mode} | {answeredGaps.Min():0.00} / {Median(answeredGaps):0.00} | {Median(noAnswerGaps):0.00} / {noAnswerGaps.Max():0.00} | {noAnswerGaps.Count(gap => gap < answeredGaps.Min())} of {unanswerable.Count} |"));
         }
 
         // Disposing the client stops the server, so every warning it logged has been read.
@@ -220,6 +230,10 @@ try
         Console.WriteLine("| Search mode | Best passage score, answerable (lowest / median) | Best passage score, no answer (median / highest) | No-answer questions below every answerable one |");
         Console.WriteLine("|---|---|---|---|");
         topScores.ForEach(Console.WriteLine);
+        Console.WriteLine();
+        Console.WriteLine("| Search mode | Gap to the best other page, answerable (lowest / median) | Gap to the best other page, no answer (median / highest) | No-answer questions below every answerable one |");
+        Console.WriteLine("|---|---|---|---|");
+        topGaps.ForEach(Console.WriteLine);
     }
 
     if (showDetails)
@@ -250,6 +264,18 @@ async Task<List<(string Page, string Full, double Score, int Tokens)>> SearchAsy
         .Select(hit => (hit.Page, Full: hit.Section.Length == 0 ? hit.Page : $"{hit.Page} > {hit.Section}", hit.Score,
                         Tokens: tokenizer.CountTokens(hit.Text.Trim())))
         .ToList();
+}
+
+// How far the best passage's score is above the best passage from another page.
+static double Gap(List<(string Page, string Full, double Score, int Tokens)> hits)
+{
+    if (hits.Count == 0)
+    {
+        return 0;
+    }
+
+    var other = hits.Find(hit => hit.Page != hits[0].Page);
+    return other.Page is null ? hits[0].Score : hits[0].Score - other.Score;
 }
 
 // The middle 95% of the resampled results.

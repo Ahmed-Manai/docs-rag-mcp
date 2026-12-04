@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0 - 2026-12-04
+
+- `index_folder` and `list_sources` name the words from `DOCSRAG_ALIASES` that no passage contains, for example after the documents renamed something, since the aliases that add them can't find anything
+- `samples/eval/mcp-csharp-sdk-alias-guards.json`: 6 questions that use alias words in their other meaning. They showed that mapping "load balancer" and "HTTP headers" pushed right answers down, so the alias file for the SDK docs now has 3 lines, with the same results on the real questions
+- The evaluation reports the gap between the best passage and the best passage from another page. On the handbook it separates 5 of the 6 questions without an answer, where the score alone separated 2. On the SDK docs it separates none
+- No new dependency
+
 ## 0.11.1 - 2026-12-04
 
 - `samples/eval/eval.cs` reports a 95% interval for each search mode and for its difference from hybrid search, from 10,000 resamples of the questions (bootstrap). Reranking's gain on the written SDK questions is +2 to +12, so it is real. On the real questions it is -2 to +6, so it may be no gain at all

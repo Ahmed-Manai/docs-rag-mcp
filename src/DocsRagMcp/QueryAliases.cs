@@ -25,6 +25,9 @@ public sealed class QueryAliases
 
     public int Count => entries.Count;
 
+    /// <summary>The documents' terms of every alias, each once.</summary>
+    public IReadOnlyList<string> Terms => entries.Select(entry => entry.Terms).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     /// <summary>Reads an alias file. Throws <see cref="DocsRagConfigurationException"/> when it can't be read or a line is invalid.</summary>
     public static QueryAliases Load(string path)
     {

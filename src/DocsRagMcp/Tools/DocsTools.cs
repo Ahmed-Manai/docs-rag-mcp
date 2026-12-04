@@ -37,9 +37,12 @@ public sealed class DocsTools(
             watcher.Watch(report.Folder);
 
             var text = FormatReport(report);
-            return watcher.IsWatching(report.Folder)
-                ? text + "\nThe folder is watched: changes to its files are indexed automatically."
-                : text;
+            if (watcher.IsWatching(report.Folder))
+            {
+                text += "\nThe folder is watched: changes to its files are indexed automatically.";
+            }
+
+            return text + await DescribeUnmatchedAliasesAsync(cancellationToken);
         });
 
     [McpServerTool(Name = "search_docs", ReadOnly = true)]
@@ -150,8 +153,28 @@ public sealed class DocsTools(
                 }
             }
 
-            return text.ToString().TrimEnd();
+            return text.ToString().TrimEnd() + await DescribeUnmatchedAliasesAsync(cancellationToken);
         });
+
+    /// <summary>
+    /// Names the alias terms that no passage contains, for example after the documents renamed
+    /// what they describe: the aliases that add them can't find anything.
+    /// </summary>
+    private async Task<string> DescribeUnmatchedAliasesAsync(CancellationToken cancellationToken)
+    {
+        var unmatched = new List<string>();
+        foreach (var terms in options.Aliases.Terms)
+        {
+            if (!await store.ContainsWordsAsync(terms, cancellationToken))
+            {
+                unmatched.Add($"\"{terms}\"");
+            }
+        }
+
+        return unmatched.Count == 0
+            ? string.Empty
+            : $"\nNo passage contains these words from DOCSRAG_ALIASES, so the aliases that add them can't help: {string.Join(", ", unmatched)}.";
+    }
 
     /// <summary>Where the index is, how big it is and which embedding model built it, to help when results look wrong.</summary>
     private async Task<string> DescribeIndexAsync(CancellationToken cancellationToken)

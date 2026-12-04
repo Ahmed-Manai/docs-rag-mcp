@@ -1,0 +1,16 @@
+{
+  "description": "Questions that use a word from mcp-csharp-sdk-aliases.txt in its other meaning, such as ASP.NET Core middleware or a load balancer that routes requests, where the answer is not the page the alias points to. Run with and without DOCSRAG_ALIASES: if an alias pushes these down, it is too broad.",
+  "source": {
+    "repository": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "commit": "64cfd66b147553d8cf953f9e2a374aae96014968",
+    "folder": "docs"
+  },
+  "questions": [
+    { "question": "Which ASP.NET Core middleware fills in the signed-in user before my tool runs?", "expected": ["concepts/identity/identity.md"] },
+    { "question": "Can a tool see state that my own ASP.NET Core middleware put in a scoped service?", "expected": ["concepts/stateless/stateless.md"] },
+    { "question": "How can a load balancer route a tool call without parsing the request body?", "expected": ["concepts/tools/tools.md"] },
+    { "question": "How do I send a tool parameter as one of the HTTP headers of the request?", "expected": ["concepts/tools/tools.md"] },
+    { "question": "Why does the legacy SSE transport put the session ID in the query string?", "expected": ["concepts/stateless/stateless.md"] },
+    { "question": "My container runs behind a load balancer. How do forwarded headers reach the server?", "expected": ["concepts/deployment/docker.md"] }
+  ]
+}
