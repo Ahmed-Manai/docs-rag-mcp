@@ -310,6 +310,8 @@ in-proc, in-process = in-memory transport
 
 When a question contains a word or phrase from the left side, as a whole word and in any case, the words on the right are added to it before searching, so vector search, keyword search and reranking all see them. Lines that start with `#` are comments. The file is read when the server starts. [`samples/eval/mcp-csharp-sdk-aliases.txt`](samples/eval/mcp-csharp-sdk-aliases.txt) is the one used for the MCP C# SDK docs [below](#measuring-search-quality).
 
+An alias can also hurt, because a word can mean something else in another question: in a question about ASP.NET Core authentication, "middleware" means the HTTP pipeline, not the SDK's filters. Keep the left side specific, and test each line with a few questions that use the word in its other meaning, like [`samples/eval/mcp-csharp-sdk-alias-guards.json`](samples/eval/mcp-csharp-sdk-alias-guards.json). When no passage contains the words on the right of an alias, for example after the documents renamed something, `index_folder` and `list_sources` say so.
+
 ## Privacy and security
 
 - With Ollama, documents and questions never leave your machine. If you turn on reranking with a hosted service, the question and the best passages are sent to it.
@@ -349,11 +351,12 @@ dotnet run samples/smoke.cs -- "How much can I spend on a hotel in Paris?"
 
 ### Measuring search quality
 
-`samples/eval/` holds three sets of questions with known answers. The evaluation indexes the documents once and asks every question in both search modes, for 20 passages each time:
+`samples/eval/` holds four sets of questions with known answers. The evaluation indexes the documents once and asks every question in both search modes, for 20 passages each time:
 
 - `handbook.json`: 14 employee questions about the sample handbook, each with the section that answers it, and 6 about topics the handbook doesn't cover. Most use different words from the handbook.
 - `mcp-csharp-sdk-docs.json`: 22 developer questions about the [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) documentation (30 pages, 556 chunks), each with the page that answers it, and 5 about topics the docs don't cover.
 - `mcp-csharp-sdk-real-questions.json`: 30 questions about the same docs that developers actually asked, copied word for word from the titles of the SDK's GitHub discussions and issues, typos included. Each has the page that answers it and a link to where it was asked, and 5 more real questions aren't covered by the docs.
+- `mcp-csharp-sdk-alias-guards.json`: 6 questions that use words from the [alias file](samples/eval/mcp-csharp-sdk-aliases.txt) in their other meaning, to run with and without `DOCSRAG_ALIASES`.
 
 When `DOCSRAG_RERANK_ENDPOINT` is set, it also measures hybrid search with [reranking](#reranking).
 
@@ -388,7 +391,7 @@ The top 20 are the passages the reranker chooses from by default. Hybrid search 
 
 Many real questions are short and reuse the docs' own terms, such as "Subscribe to Resources" or "Logging on server", so plain vector search already gets most of them. Reranking adds 2 right answers instead of 7. The 3 questions that no mode finds in the top 20 use words the docs don't: two ask for a "middleware" to count or intercept tool calls, which the docs call filters, and "In-proc MCP server." is what the docs call the in-memory transport. Reranking can only reorder passages that were found, so it can't fix that.
 
-**Aliases.** With the 4-line [alias file](samples/eval/mcp-csharp-sdk-aliases.txt) for the SDK docs (`DOCSRAG_ALIASES=samples/eval/mcp-csharp-sdk-aliases.txt`), hybrid search without reranking finds the right page in the top 20 for all 30 real questions and puts it first for 25 instead of 21. The mean reciprocal rank goes from 0.75 to 0.88. The two "middleware" questions and both in-process questions move to first place. The written SDK questions rank exactly as before. The aliases were written after looking at the questions search missed, so this shows what an alias file does for words you know people use, not how well a list written in advance would guess them.
+**Aliases.** With the 3-line [alias file](samples/eval/mcp-csharp-sdk-aliases.txt) for the SDK docs (`DOCSRAG_ALIASES=samples/eval/mcp-csharp-sdk-aliases.txt`), hybrid search without reranking finds the right page in the top 20 for all 30 real questions and puts it first for 25 instead of 21. The mean reciprocal rank goes from 0.75 to 0.88. The two "middleware" questions and both in-process questions move to first place. The written SDK questions rank exactly as before. The aliases were written after looking at the questions search missed, so this shows what an alias file does for words you know people use, not how well a list written in advance would guess them. A first version also mapped "load balancer" to stateless mode and "HTTP headers" and "query string" to HttpContext. Those lines didn't help any real question, and on the guard questions they pushed right answers down, one of them out of the top 20. Without them, one guard question moves, from second to third place.
 
 **How sure these numbers are.** With 22 or 30 questions, one question is 3 to 5 points, so the evaluation also resamples the questions 10,000 times (bootstrap) and reports a 95% interval for each mode and for its difference from hybrid search. On the written SDK questions, reranking puts the right page first for 2 to 12 more questions than hybrid search, so its gain is real. On the real questions, the interval for its +2 is -2 to +6, which includes no gain at all: on that set, it may not help. The evaluation also lists the questions that no mode finds in the top 20, which are the ones an alias file can fix. For the real questions, those are the two "middleware" questions and "In-proc MCP server.".
 
@@ -397,6 +400,8 @@ Many real questions are short and reuse the docs' own terms, such as "Subscribe 
 **How many passages to rerank.** On the SDK docs, reranking 10 or 40 passages instead of the default 20 gives exactly the same results: the right page is already in the top 10 for the questions reranking gets wrong, and the reranker still prefers another page. On the real questions, 10 passages also give the same results as 20. With 40, the reranker reaches two of the questions that use different words from the docs: the "middleware" question about counting tool calls moves to 2nd place and "In-proc MCP server." to 5th, so 29 of 30 right pages are in the top 20 instead of 27. But the extra passages also push other right pages down: 22 come first instead of 23, and the mean reciprocal rank stays at 0.80. So the default stays at 20. Reranking 40 passages takes about twice as long as 20.
 
 **Questions with no answer.** `search_docs` always returns the nearest passages, even when the documents don't answer the question. The questions without an answer check whether a score cutoff could tell those cases apart, and it can't. The best passage for "Can I write my MCP server in F#?" scores 0.70, more than the median answerable SDK question (0.64). With hybrid search, a cutoff low enough to keep a result for every answerable question would catch only 1 of the 5 SDK questions without an answer, and 2 of the 6 for the handbook. So `search_docs` has no cutoff, and the assistant that reads the passages decides whether they answer the question.
+
+The gap between the best passage and the best passage from another page does better on the handbook: every answerable question has a gap of at least 0.06, and 5 of the 6 questions without an answer stay below that. On the SDK docs it doesn't help, because many pages cover overlapping topics: the median gap is 0.04 for answerable questions and the same for the others, and none of the questions without an answer stays below every answerable one. A gap cutoff could work for documents with clearly separate topics, but not as a default.
 
 ```text
 src/DocsRagMcp/

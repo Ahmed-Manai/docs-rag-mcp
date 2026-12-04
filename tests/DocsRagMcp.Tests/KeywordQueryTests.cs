@@ -13,6 +13,12 @@ public sealed class KeywordQueryTests
     }
 
     [Fact]
+    public void Can_require_every_word()
+    {
+        Assert.Equal("\"memory\" AND \"transport\"", KeywordQuery.BuildAll("in-memory transport"));
+    }
+
+    [Fact]
     public void Splits_on_punctuation_and_removes_duplicates()
     {
         var query = KeywordQuery.Build("Signed-in users, signed-in USERS!");

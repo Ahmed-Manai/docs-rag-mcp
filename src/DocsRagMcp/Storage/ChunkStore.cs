@@ -233,6 +233,21 @@ public sealed class ChunkStore
         return removed;
     }
 
+    /// <summary>Whether some passage contains every word of <paramref name="text"/>.</summary>
+    public async Task<bool> ContainsWordsAsync(string text, CancellationToken cancellationToken = default)
+    {
+        var query = KeywordQuery.BuildAll(text);
+        if (query is null)
+        {
+            return true;
+        }
+
+        await using var connection = await OpenAsync(cancellationToken);
+        var found = await ScalarAsync(
+            connection, "SELECT EXISTS (SELECT 1 FROM chunks_fts WHERE chunks_fts MATCH $query)", cancellationToken, ("$query", query));
+        return found is long and not 0;
+    }
+
     public Task<IReadOnlyList<string>> ListSourcePathsAsync(CancellationToken cancellationToken = default) =>
         ListPathsAsync("SELECT path FROM sources ORDER BY path", cancellationToken);
 
