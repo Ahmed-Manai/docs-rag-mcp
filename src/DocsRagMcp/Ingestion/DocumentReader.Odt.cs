@@ -10,7 +10,9 @@ public static partial class DocumentReader
     private static readonly XNamespace OdfOffice = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
     private static readonly XNamespace OdfText = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
 
-    /// <summary>Reads OpenDocument Text (.odt), splitting at outline levels 1 to 3.</summary>
+    private static readonly XNamespace OdfTable = "urn:oasis:names:tc:opendocument:xmlns:table:1.0";
+
+    /// <summary>Reads OpenDocument Text (.odt), splitting at outline levels 1 to 3 and keeping lists and tables readable.</summary>
     public static IReadOnlyList<DocumentPart> ReadOdt(Stream stream)
     {
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read);
@@ -24,42 +26,105 @@ public static partial class DocumentReader
         string? heading = null;
         var hasContent = false;
 
-        foreach (var paragraph in body.Descendants().Where(element =>
-                     element.Name == OdfText + "p" || element.Name == OdfText + "h"))
+        XElement? listItem = null;
+
+        foreach (var element in body.Descendants().Where(element =>
+                     IsOdtParagraph(element) || element.Name == OdfTable + "table"))
         {
-            // Do not read nested paragraphs twice (for example, in an annotation).
-            if (paragraph.Ancestors().Any(element =>
-                    element.Name == OdfText + "p" || element.Name == OdfText + "h" || IsOdtExcluded(element)))
+            // A table owns its cell paragraphs; annotations and nested paragraphs are not separate blocks.
+            if (element.Ancestors().Any(ancestor =>
+                    IsOdtParagraph(ancestor) || IsOdtExcluded(ancestor) || ancestor.Name == OdfTable + "table"))
             {
                 continue;
             }
 
-            var text = OdtParagraphText(paragraph).Trim();
+            if (element.Name == OdfTable + "table")
+            {
+                EndList();
+                ReadTable(element);
+                continue;
+            }
+
+            var text = OdtParagraphText(element).Trim();
             if (text.Length == 0)
             {
                 continue;
             }
 
-            if (paragraph.Name == OdfText + "h"
-                && int.TryParse(paragraph.Attribute(OdfText + "outline-level")?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var level)
+            if (element.Name == OdfText + "h"
+                && int.TryParse(element.Attribute(OdfText + "outline-level")?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var level)
                 && level is >= 1 and <= 3)
             {
                 Flush();
                 heading = text;
-            }
-            else
-            {
-                hasContent = true;
+                current.Append(text).Append("\n\n");
+                continue;
             }
 
+            hasContent = true;
+            var item = element.Ancestors(OdfText + "list-item").FirstOrDefault();
+            if (item is not null)
+            {
+                if (item == listItem)
+                {
+                    current.Append(' ').Append(text);
+                }
+                else
+                {
+                    if (listItem is not null)
+                    {
+                        current.Append('\n');
+                    }
+
+                    current.Append("- ").Append(text);
+                    listItem = item;
+                }
+
+                continue;
+            }
+
+            EndList();
             current.Append(text).Append("\n\n");
         }
 
         Flush();
         return parts;
 
+        void EndList()
+        {
+            if (listItem is not null)
+            {
+                current.Append("\n\n");
+                listItem = null;
+            }
+        }
+
+        void ReadTable(XElement table)
+        {
+            foreach (var row in table.Descendants(OdfTable + "table-row").Where(row =>
+                         row.Ancestors(OdfTable + "table").FirstOrDefault() == table
+                         && !row.Ancestors().Any(IsOdtExcluded)))
+            {
+                var cells = row.Elements().Where(cell =>
+                        cell.Name == OdfTable + "table-cell" || cell.Name == OdfTable + "covered-table-cell")
+                    .Select(cell => string.Join(" ", cell.Descendants().Where(IsOdtParagraph)
+                        .Where(paragraph => !paragraph.Ancestors().Any(ancestor => IsOdtExcluded(ancestor) || IsOdtParagraph(ancestor)))
+                        .Select(paragraph => OdtParagraphText(paragraph).Trim()).Where(text => text.Length > 0)))
+                    .ToList();
+
+                if (cells.Any(cell => cell.Length > 0))
+                {
+                    current.Append(string.Join(" | ", cells)).Append('\n');
+                    hasContent = true;
+                }
+            }
+
+            current.Append('\n');
+        }
+
         void Flush()
         {
+            EndList();
             var text = CleanUp(current.ToString());
             current.Clear();
 
@@ -71,6 +136,9 @@ public static partial class DocumentReader
             hasContent = false;
         }
     }
+
+    private static bool IsOdtParagraph(XElement element) =>
+        element.Name == OdfText + "p" || element.Name == OdfText + "h";
 
     private static bool IsOdtExcluded(XElement element) =>
         element.Name == OdfOffice + "annotation" || element.Name == OdfText + "note"

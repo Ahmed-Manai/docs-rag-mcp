@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Keep lists and tables readable in OpenDocument Text (`.odt`) files (#26)
+
 ## 0.12.1 - 2026-12-04
 
 - The README explains how to measure search quality on your own documents: the question file format, the command, and what the evaluations so far showed (#35)
