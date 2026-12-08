@@ -13,7 +13,8 @@ public sealed record IndexReport(
     int Unchanged,
     int Removed,
     int Chunks,
-    IReadOnlyList<string> Failed);
+    IReadOnlyList<string> Failed,
+    IReadOnlyList<string> NoText);
 
 public sealed record RemoveReport(IReadOnlyList<string> Files, IReadOnlyList<string> Folders);
 
@@ -102,6 +103,7 @@ public sealed class DocumentIndexer(
 
             int added = 0, updated = 0, unchanged = 0, chunkCount = 0;
             var failed = new List<string>();
+            var noText = new List<string>();
             var found = new HashSet<string>(PathUtils.Comparer);
 
             foreach (var file in EnumerateDocuments(root))
@@ -136,6 +138,13 @@ public sealed class DocumentIndexer(
                 await store.ReplaceSourceAsync(file, hash, chunks, cancellationToken);
 
                 chunkCount += chunks.Count;
+                if (chunks.Count == 0)
+                {
+                    // Nothing to search, usually a scanned PDF without a text layer or an empty file.
+                    logger.LogWarning("No text found in {File}", file);
+                    noText.Add(file);
+                }
+
                 if (previous is null)
                 {
                     added++;
@@ -163,7 +172,7 @@ public sealed class DocumentIndexer(
                 SourcesChanged?.Invoke();
             }
 
-            return new IndexReport(root, added, updated, unchanged, deleted.Count, chunkCount, failed);
+            return new IndexReport(root, added, updated, unchanged, deleted.Count, chunkCount, failed, noText);
         }
         finally
         {

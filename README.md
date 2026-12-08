@@ -174,9 +174,9 @@ It answers from the "Working from another country" section of `remote-work.md`, 
 
 | Tool | What it does |
 |------|--------------|
-| `index_folder` | Indexes the Markdown, text, HTML, Word, OpenDocument Text and PDF files in a folder and its subfolders. Unchanged files are skipped and deleted files are removed. The folder is then watched and kept in sync. |
+| `index_folder` | Indexes the Markdown, text, HTML, Word, OpenDocument Text and PDF files in a folder and its subfolders. Unchanged files are skipped and deleted files are removed. Files that couldn't be read, and files with no text to search such as scanned PDFs, are named. The folder is then watched and kept in sync. |
 | `search_docs` | Returns the passages closest in meaning to a question, with file, section and score. Optional `topK` (1-20) and `folder`, which limits the search to part of the index (see below). |
-| `list_sources` | Shows where the index is, its size and the embedding model that built it, then lists the indexed files with their number of chunks and when they were indexed, and the watched folders. |
+| `list_sources` | Shows where the index is, its size and the embedding model that built it, then lists the indexed files with their number of chunks, or "no text found", and when they were indexed, and the watched folders. |
 | `remove_from_index` | Removes a file, or every file in a folder, from the index, and stops watching the folder. Files on disk are never touched. |
 
 `search_docs` and `list_sources` are marked read-only and `remove_from_index` destructive, so clients can decide when to ask you for confirmation.
