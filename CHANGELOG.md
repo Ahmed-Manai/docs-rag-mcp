@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 - 2026-12-08
 
-- Keep lists and tables readable in OpenDocument Text (`.odt`) files (#26)
+- OpenDocument Text (`.odt`) files keep their lists and tables readable, as Word files do: list items become "- " lines with their paragraphs together, and table rows become cells separated by " | " (#38, by @VInthiranathan)
 
 ## 0.12.1 - 2026-12-04
 

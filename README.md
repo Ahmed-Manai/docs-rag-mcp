@@ -460,7 +460,7 @@ Thanks to everyone who has contributed:
 
 - [@daocuong11](https://github.com/daocuong11): the `DOCSRAG_RERANK_TIMEOUT` setting (#20)
 - [@SACHHH05](https://github.com/SACHHH05): the Jina reranking example (#22)
-- [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21)
+- [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21) and its lists and tables (#38)
 
 ## License
 
