@@ -140,7 +140,8 @@ public sealed class DocsTools(
             text.Append(CultureInfo.InvariantCulture, $"{sources.Count} indexed files ({sources.Sum(s => s.ChunkCount)} chunks):\n");
             foreach (var source in sources)
             {
-                text.Append(CultureInfo.InvariantCulture, $"- {source.Path} ({source.ChunkCount} chunks, indexed {source.IndexedAt:yyyy-MM-dd HH:mm} UTC)\n");
+                var chunks = source.ChunkCount == 0 ? "no text found" : $"{source.ChunkCount} chunks";
+                text.Append(CultureInfo.InvariantCulture, $"- {source.Path} ({chunks}, indexed {source.IndexedAt:yyyy-MM-dd HH:mm} UTC)\n");
             }
 
             var watched = watcher.WatchedFolders;
@@ -251,6 +252,16 @@ public sealed class DocsTools(
             foreach (var failure in report.Failed)
             {
                 text.Append("\n- ").Append(failure);
+            }
+        }
+
+        if (report.NoText.Count > 0)
+        {
+            text.Append(CultureInfo.InvariantCulture,
+                $"\n{report.NoText.Count} files have no text to search, so search can't find them. A scanned PDF needs OCR first, for example with OCRmyPDF:");
+            foreach (var file in report.NoText)
+            {
+                text.Append("\n- ").Append(file);
             }
         }
 

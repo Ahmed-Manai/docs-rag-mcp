@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0 - 2026-12-08
+
+- `index_folder` names the files that have no text to search, such as a scanned PDF without a text layer or an empty file. They used to be indexed with 0 chunks without a word, so search could never find them. `list_sources` shows them as "no text found", and the server logs a warning for each one, also when a watched folder is synced
+- No new dependency
+
 ## 0.13.0 - 2026-12-08
 
 - OpenDocument Text (`.odt`) files keep their lists and tables readable, as Word files do: list items become "- " lines with their paragraphs together, and table rows become cells separated by " | " (#38, by @VInthiranathan)
