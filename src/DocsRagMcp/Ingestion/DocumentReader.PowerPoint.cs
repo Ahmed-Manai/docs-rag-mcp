@@ -1,0 +1,58 @@
+using System.IO.Compression;
+using System.Xml.Linq;
+
+namespace DocsRagMcp.Ingestion;
+
+public static partial class DocumentReader
+{
+    public static IReadOnlyList<DocumentPart> ReadPowerPoint(Stream stream)
+    {
+        using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+        XNamespace p = "http://schemas.openxmlformats.org/presentationml/2006/main";
+        XNamespace a = "http://schemas.openxmlformats.org/drawingml/2006/main";
+        XNamespace r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        XNamespace rel = "http://schemas.openxmlformats.org/package/2006/relationships";
+
+        var presentation = LoadPart(zip, "ppt/presentation.xml")
+            ?? throw new InvalidDataException("Missing PowerPoint presentation.");
+        var relationships = LoadPart(zip, "ppt/_rels/presentation.xml.rels")
+            ?? throw new InvalidDataException("Missing PowerPoint relationships.");
+        var targets = relationships.Descendants(rel + "Relationship")
+            .Where(x => x.Attribute("Id") != null && (string?)x.Attribute("TargetMode") != "External")
+            .ToDictionary(x => (string)x.Attribute("Id")!, x => (string?)x.Attribute("Target"));
+
+        var parts = new List<DocumentPart>();
+        int number = 0;
+        foreach (var id in presentation.Descendants(p + "sldId"))
+        {
+            number++;
+            if (!targets.TryGetValue((string?)id.Attribute(r + "id") ?? "", out var target)
+                || string.IsNullOrWhiteSpace(target))
+                throw new InvalidDataException($"Missing relationship for slide {number}.");
+
+            var path = target.StartsWith('/') ? target[1..] : "ppt/" + target;
+            var slide = LoadPart(zip, path)
+                ?? throw new InvalidDataException($"Missing slide {number}.");
+            var paragraphs = new List<string>();
+            string? title = null;
+            foreach (var shape in slide.Descendants(p + "sp"))
+            {
+                var isTitle = shape.Descendants(p + "ph")
+                    .Any(ph => (string?)ph.Attribute("type") is "title" or "ctrTitle");
+                foreach (var paragraph in shape.Descendants(a + "p"))
+                {
+                    var text = string.Concat(paragraph.Descendants(a + "t").Select(t => t.Value)).Trim();
+                    if (text.Length == 0) continue;
+                    if (isTitle) title ??= text;
+                    paragraphs.Add(text);
+                }
+            }
+
+            if (paragraphs.Count > 0)
+                parts.Add(new DocumentPart(string.Join("\n", paragraphs),
+                    title == null ? $"Slide {number}" : $"Slide {number}: {title}"));
+        }
+
+        return parts;
+    }
+}
