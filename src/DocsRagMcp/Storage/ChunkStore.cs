@@ -84,10 +84,27 @@ public sealed class ChunkStore
     // A match in a heading (the chunk's location) counts twice as much as one in the body text.
     private const string Bm25 = "bm25(chunks_fts, 2.0, 1.0)";
 
-    private readonly string _connectionString;
+    // Bumped in the same transaction as every change to the chunks, so a copy of the vectors kept in
+    // memory can tell it is out of date, also when another server process changed the index file.
+    private const string GenerationKey = "generation";
+    private const string BumpGeneration = """
+        INSERT INTO metadata (key, value) VALUES ('generation', '1')
+        ON CONFLICT (key) DO UPDATE SET value = CAST(value AS INTEGER) + 1
+        """;
 
-    public ChunkStore(string databasePath)
+    private readonly string _connectionString;
+    private readonly bool _cacheVectors;
+    private readonly SemaphoreSlim _cacheLock = new(1, 1);
+    private VectorCache? _cache;
+
+    /// <param name="databasePath">The SQLite file of the index.</param>
+    /// <param name="cacheVectors">
+    /// Whether searches keep every embedding in memory, so later searches don't read them from the
+    /// file again. Results are the same either way; without the cache, each search is several times slower.
+    /// </param>
+    public ChunkStore(string databasePath, bool cacheVectors = true)
     {
+        _cacheVectors = cacheVectors;
         var directory = Path.GetDirectoryName(Path.GetFullPath(databasePath));
         if (!string.IsNullOrEmpty(directory))
         {
@@ -205,6 +222,7 @@ public sealed class ChunkStore
             await insert.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        await ExecuteAsync(connection, BumpGeneration, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
 
@@ -229,6 +247,7 @@ public sealed class ChunkStore
             await ExecuteAsync(connection, "DELETE FROM sources WHERE path = $path", cancellationToken, ("$path", path));
         }
 
+        await ExecuteAsync(connection, BumpGeneration, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return removed;
     }
@@ -403,7 +422,69 @@ public sealed class ChunkStore
     /// given, only chunks of files that are, or are inside, one of those paths take part, so the
     /// filter applies before ranking.
     /// </summary>
-    private static async Task<Dictionary<long, float>> ScoreAllAsync(
+    private async Task<Dictionary<long, float>> ScoreAllAsync(
+        SqliteConnection connection, ReadOnlyMemory<float> query, IReadOnlyCollection<string>? within, CancellationToken cancellationToken)
+    {
+        if (!_cacheVectors)
+        {
+            return await ScoreFromFileAsync(connection, query, within, cancellationToken);
+        }
+
+        var cache = await GetVectorCacheAsync(connection, cancellationToken);
+        var similarities = new Dictionary<long, float>();
+        for (var i = 0; i < cache.Count; i++)
+        {
+            if (cache.Lengths[i] != query.Length
+                || (within is not null && !within.Any(scope => PathUtils.IsSameOrUnder(cache.Paths[i], scope))))
+            {
+                continue;
+            }
+
+            var score = TensorPrimitives.CosineSimilarity(query.Span, cache.Vector(i));
+            if (!float.IsNaN(score))
+            {
+                similarities[cache.Ids[i]] = score;
+            }
+        }
+
+        return similarities;
+    }
+
+    /// <summary>
+    /// Returns the copy of the vectors in memory, reading them again first if the index changed since
+    /// they were read, here or in another process.
+    /// </summary>
+    private async Task<VectorCache> GetVectorCacheAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        var generation = Convert.ToString(
+            await ScalarAsync(connection, "SELECT value FROM metadata WHERE key = $key", cancellationToken, ("$key", GenerationKey)),
+            CultureInfo.InvariantCulture) ?? "0";
+
+        var cache = _cache;
+        if (cache?.Generation == generation)
+        {
+            return cache;
+        }
+
+        await _cacheLock.WaitAsync(cancellationToken);
+        try
+        {
+            // Another search may have loaded it while this one waited.
+            if (_cache?.Generation != generation)
+            {
+                _cache = await VectorCache.LoadAsync(connection, generation, cancellationToken);
+            }
+
+            return _cache;
+        }
+        finally
+        {
+            _cacheLock.Release();
+        }
+    }
+
+    /// <summary>The same as <see cref="ScoreAllAsync"/>, reading every embedding from the file.</summary>
+    private static async Task<Dictionary<long, float>> ScoreFromFileAsync(
         SqliteConnection connection, ReadOnlyMemory<float> query, IReadOnlyCollection<string>? within, CancellationToken cancellationToken)
     {
         var similarities = new Dictionary<long, float>();

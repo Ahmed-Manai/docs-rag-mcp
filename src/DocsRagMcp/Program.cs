@@ -33,7 +33,7 @@ var resources = new McpServerResourceCollection();
 
 builder.Services.AddSingleton(options);
 builder.Services.AddSingleton(_ => EmbeddingGeneratorFactory.Create(options));
-builder.Services.AddSingleton(_ => new ChunkStore(options.DatabasePath));
+builder.Services.AddSingleton(_ => new ChunkStore(options.DatabasePath, options.VectorCache));
 builder.Services.AddSingleton(_ => new TextChunker(options.ChunkSize, options.ChunkOverlap));
 builder.Services.AddSingleton(_ => new PathGuard(options.AllowedPaths));
 builder.Services.AddSingleton<DocumentIndexer>();

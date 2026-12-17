@@ -40,6 +40,7 @@ public sealed record DocsRagOptions
         ["--chunk-overlap"] = "CHUNK_OVERLAP",
         ["--search-mode"] = "SEARCH_MODE",
         ["--watch"] = "WATCH",
+        ["--vector-cache"] = "VECTOR_CACHE",
         ["--rerank-endpoint"] = "RERANK_ENDPOINT",
         ["--rerank-model"] = "RERANK_MODEL",
         ["--rerank-candidates"] = "RERANK_CANDIDATES",
@@ -70,6 +71,9 @@ public sealed record DocsRagOptions
 
     /// <summary>Whether indexed folders are watched and re-synced when their files change.</summary>
     public bool Watch { get; init; } = true;
+
+    /// <summary>Whether search keeps the embeddings in memory between searches, which makes it several times faster.</summary>
+    public bool VectorCache { get; init; } = true;
 
     /// <summary>
     /// URL of a rerank endpoint (Cohere-style <c>/rerank</c> API). When set, the best search results
@@ -169,6 +173,7 @@ public sealed record DocsRagOptions
 
         var searchMode = ParseSearchMode(Value(config, "SEARCH_MODE"));
         var watch = ParseSwitch(config, "WATCH", true);
+        var vectorCache = ParseSwitch(config, "VECTOR_CACHE", true);
 
         var rerankEndpoint = Value(config, "RERANK_ENDPOINT");
         if (rerankEndpoint is not null &&
@@ -211,6 +216,7 @@ public sealed record DocsRagOptions
             ChunkOverlap = chunkOverlap,
             SearchMode = searchMode,
             Watch = watch,
+            VectorCache = vectorCache,
             RerankEndpoint = rerankEndpoint,
             RerankModel = Value(config, "RERANK_MODEL"),
             RerankApiKey = Value(config, "RERANK_API_KEY"),
