@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 - 2026-12-17
 
-- Index Markdown and code cells from Jupyter notebooks (`.ipynb`), with Markdown headings as section names (#49)
+- Jupyter notebooks (`.ipynb`) are indexed: Markdown and code cells in order, with Markdown headings as section names. Cell outputs and raw cells are left out (#49, #51, by @VInthiranathan)
+- Markdown code blocks end only at a fence like the one that opened them, so a `~~~` line inside a ```` ``` ```` block, or a shorter fence inside a longer one, no longer ends the block early (#51)
+- No new dependency
 
 ## 0.16.0 - 2026-12-17
 

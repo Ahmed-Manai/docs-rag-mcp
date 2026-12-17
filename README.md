@@ -464,7 +464,7 @@ Thanks to everyone who has contributed:
 
 - [@daocuong11](https://github.com/daocuong11): the `DOCSRAG_RERANK_TIMEOUT` setting (#20) and reStructuredText and AsciiDoc headings (#46)
 - [@SACHHH05](https://github.com/SACHHH05): the Jina reranking example (#22)
-- [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21), its lists and tables (#38), and the EPUB reader (#44)
+- [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21), its lists and tables (#38), the EPUB reader (#44) and the Jupyter notebook reader (#51)
 - [@Christiansada](https://github.com/Christiansada): the PowerPoint reader (#43)
 
 ## License
