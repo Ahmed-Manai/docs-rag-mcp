@@ -291,7 +291,7 @@ public class DocumentReaderTests
     public void RestructuredText_heading_level_comes_from_first_appearance()
     {
         var parts = DocumentReader.SplitRestructuredText(
-            "One\n===\n\ntext one\n\nTwo\n---\n\ntext two\n\nThree\n~~~\n\ntext three\n\nFour\n^^^\n\ntext four\n");
+            "One\n===\n\ntext one\n\nTwo\n---\n\ntext two\n\nThree\n~~~~~\n\ntext three\n\nFour\n^^^^\n\ntext four\n");
 
         Assert.Collection(
             parts,
@@ -305,6 +305,16 @@ public class DocumentReaderTests
                 Assert.Contains("Four", part.Text);
                 Assert.Contains("text four", part.Text);
             });
+    }
+
+    [Fact]
+    public void AsciiDoc_block_ends_only_at_the_delimiter_that_opened_it()
+    {
+        var parts = DocumentReader.SplitAsciiDoc(
+            "= Guide\n\nIntro\n\n....\nliteral\n----\n= Not a heading\n....\n\n== Setup\n\nInstall it.\n");
+
+        Assert.Equal(["Guide", "Setup"], parts.Select(part => part.Location));
+        Assert.Contains("= Not a heading", parts[0].Text);
     }
 
     [Fact]

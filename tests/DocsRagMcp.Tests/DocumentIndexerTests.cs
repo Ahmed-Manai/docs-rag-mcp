@@ -19,6 +19,7 @@ public sealed class DocumentIndexerTests : IDisposable
 
         Assert.Equal(2, report.Added);
         Assert.Empty(report.Failed);
+        Assert.Empty(report.NoText);
         Assert.Equal([guide, todo], await _server.Store.ListSourcePathsAsync());
     }
 

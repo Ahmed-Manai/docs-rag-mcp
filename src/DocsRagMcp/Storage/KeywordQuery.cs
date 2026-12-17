@@ -35,7 +35,12 @@ public static partial class KeywordQuery
     /// Returns the FTS5 query for <paramref name="text"/>, or <see langword="null"/> when the text
     /// has no word worth searching for.
     /// </summary>
-    public static string? Build(string text)
+    public static string? Build(string text) => Build(text, " OR ");
+
+    /// <summary>Like <see cref="Build(string)"/>, but a passage must contain every word.</summary>
+    public static string? BuildAll(string text) => Build(text, " AND ");
+
+    private static string? Build(string text, string separator)
     {
         ArgumentNullException.ThrowIfNull(text);
 
@@ -67,7 +72,7 @@ public static partial class KeywordQuery
         {
             if (query.Length > 0)
             {
-                query.Append(" OR ");
+                query.Append(separator);
             }
 
             // Terms only contain letters and digits, so quoting them is enough to keep FTS5

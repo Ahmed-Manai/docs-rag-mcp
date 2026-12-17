@@ -25,7 +25,7 @@ public sealed class DocsTools(
 
     [McpServerTool(Name = "index_folder", Idempotent = true)]
     [Description(
-        "Indexes the documents in a folder and its subfolders (Markdown, text, HTML, Word and PDF files) so they can be searched with search_docs. " +
+        "Indexes the documents in a folder and its subfolders (Markdown, text, HTML, Word, PDF and OpenDocument Text files) so they can be searched with search_docs. " +
         "Files that haven't changed since the last run are skipped, and files that were deleted are removed from the index. " +
         "Unless watching is turned off, the folder is then watched and changes to its files are indexed automatically.")]
     public Task<string> IndexFolderAsync(
@@ -37,9 +37,12 @@ public sealed class DocsTools(
             watcher.Watch(report.Folder);
 
             var text = FormatReport(report);
-            return watcher.IsWatching(report.Folder)
-                ? text + "\nThe folder is watched: changes to its files are indexed automatically."
-                : text;
+            if (watcher.IsWatching(report.Folder))
+            {
+                text += "\nThe folder is watched: changes to its files are indexed automatically.";
+            }
+
+            return text + await DescribeUnmatchedAliasesAsync(cancellationToken);
         });
 
     [McpServerTool(Name = "search_docs", ReadOnly = true)]
@@ -80,14 +83,17 @@ public sealed class DocsTools(
             }
 
             topK = Math.Clamp(topK, 1, MaxResults);
-            var vector = await embeddingGenerator.GenerateVectorAsync(query, cancellationToken: cancellationToken);
-            var keywords = options.SearchMode == SearchMode.Hybrid ? query : null;
+            // When the question uses a word the documents don't, such as "middleware" for filters,
+            // the documents' own terms from DOCSRAG_ALIASES are added to it.
+            var searchText = options.Aliases.Expand(query);
+            var vector = await embeddingGenerator.GenerateVectorAsync(searchText, cancellationToken: cancellationToken);
+            var keywords = options.SearchMode == SearchMode.Hybrid ? searchText : null;
             var hits = await store.SearchAsync(
                 vector, topK, within, keywords, limit: reranker.CandidatesFor(topK), cancellationToken);
 
             // With a reranker, the best candidates are reordered by a cross-encoder model. Without
             // one, or when it fails, the search order is kept.
-            hits = await reranker.RerankAsync(query, hits, topK, cancellationToken);
+            hits = await reranker.RerankAsync(searchText, hits, topK, cancellationToken);
 
             return hits.Count == 0 ? "No matching passages found." : FormatHits(query, hits);
         });
@@ -134,7 +140,8 @@ public sealed class DocsTools(
             text.Append(CultureInfo.InvariantCulture, $"{sources.Count} indexed files ({sources.Sum(s => s.ChunkCount)} chunks):\n");
             foreach (var source in sources)
             {
-                text.Append(CultureInfo.InvariantCulture, $"- {source.Path} ({source.ChunkCount} chunks, indexed {source.IndexedAt:yyyy-MM-dd HH:mm} UTC)\n");
+                var chunks = source.ChunkCount == 0 ? "no text found" : $"{source.ChunkCount} chunks";
+                text.Append(CultureInfo.InvariantCulture, $"- {source.Path} ({chunks}, indexed {source.IndexedAt:yyyy-MM-dd HH:mm} UTC)\n");
             }
 
             var watched = watcher.WatchedFolders;
@@ -147,8 +154,28 @@ public sealed class DocsTools(
                 }
             }
 
-            return text.ToString().TrimEnd();
+            return text.ToString().TrimEnd() + await DescribeUnmatchedAliasesAsync(cancellationToken);
         });
+
+    /// <summary>
+    /// Names the alias terms that no passage contains, for example after the documents renamed
+    /// what they describe: the aliases that add them can't find anything.
+    /// </summary>
+    private async Task<string> DescribeUnmatchedAliasesAsync(CancellationToken cancellationToken)
+    {
+        var unmatched = new List<string>();
+        foreach (var terms in options.Aliases.Terms)
+        {
+            if (!await store.ContainsWordsAsync(terms, cancellationToken))
+            {
+                unmatched.Add($"\"{terms}\"");
+            }
+        }
+
+        return unmatched.Count == 0
+            ? string.Empty
+            : $"\nNo passage contains these words from DOCSRAG_ALIASES, so the aliases that add them can't help: {string.Join(", ", unmatched)}.";
+    }
 
     /// <summary>Where the index is, how big it is and which embedding model built it, to help when results look wrong.</summary>
     private async Task<string> DescribeIndexAsync(CancellationToken cancellationToken)
@@ -225,6 +252,16 @@ public sealed class DocsTools(
             foreach (var failure in report.Failed)
             {
                 text.Append("\n- ").Append(failure);
+            }
+        }
+
+        if (report.NoText.Count > 0)
+        {
+            text.Append(CultureInfo.InvariantCulture,
+                $"\n{report.NoText.Count} files have no text to search, so search can't find them. A scanned PDF needs OCR first, for example with OCRmyPDF:");
+            foreach (var file in report.NoText)
+            {
+                text.Append("\n- ").Append(file);
             }
         }
 

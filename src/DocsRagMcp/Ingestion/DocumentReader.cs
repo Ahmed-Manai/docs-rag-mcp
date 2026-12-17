@@ -10,7 +10,7 @@ namespace DocsRagMcp.Ingestion;
 /// <summary>A piece of a document, with a readable location such as a Markdown heading or a PDF page.</summary>
 public sealed record DocumentPart(string Text, string? Location);
 
-/// <summary>Turns Markdown, plain-text, HTML, Word and PDF files into text parts that keep track of where they came from.</summary>
+/// <summary>Turns Markdown, plain-text, HTML, Word, OpenDocument Text and PDF files into text parts that keep track of where they came from.</summary>
 public static partial class DocumentReader
 {
     private static readonly HashSet<string> MarkdownExtensions =
@@ -29,7 +29,7 @@ public static partial class DocumentReader
         new(StringComparer.OrdinalIgnoreCase) { ".html", ".htm" };
 
     public static IReadOnlyCollection<string> SupportedExtensions { get; } =
-        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. HtmlExtensions, ".docx", ".pdf"];
+        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. HtmlExtensions, ".docx", ".odt", ".pdf"];
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
@@ -50,6 +50,12 @@ public static partial class DocumentReader
         {
             using var stream = File.OpenRead(path);
             return ReadWord(stream);
+        }
+
+        if (extension.Equals(".odt", StringComparison.OrdinalIgnoreCase))
+        {
+            using var stream = File.OpenRead(path);
+            return ReadOdt(stream);
         }
 
         if (HtmlExtensions.Contains(extension))
@@ -125,7 +131,8 @@ public static partial class DocumentReader
     /// <summary>
     /// Splits AsciiDoc at its headings, the way Markdown files are split. Only the first three
     /// heading levels (<c>=</c>, <c>==</c>, <c>===</c>) split; deeper ones stay as text. Lines
-    /// inside <c>----</c> (listing) and <c>....</c> (literal) blocks are not headings.
+    /// inside <c>----</c> (listing) and <c>....</c> (literal) blocks are not headings. A block
+    /// ends only at the delimiter that opened it, so a literal block can contain a <c>----</c> line.
     /// </summary>
     public static IReadOnlyList<DocumentPart> SplitAsciiDoc(string asciidoc)
     {
@@ -134,17 +141,17 @@ public static partial class DocumentReader
         var lines = asciidoc.ReplaceLineEndings("\n").Split('\n');
         string? heading = null;
         var hasBody = false;
-        var inLiteralBlock = false;
+        string? openBlock = null;
 
         foreach (var line in lines)
         {
             var trimmed = line.TrimEnd();
 
-            if (trimmed is "----" or "....")
+            if (trimmed is "----" or "...." && (openBlock is null || openBlock == trimmed))
             {
-                inLiteralBlock = !inLiteralBlock;
+                openBlock = openBlock is null ? trimmed : null;
             }
-            else if (!inLiteralBlock && TryParseAsciiDocHeading(line, out var title))
+            else if (openBlock is null && TryParseAsciiDocHeading(line, out var title))
             {
                 Flush();
                 heading = title;

@@ -1,5 +1,5 @@
 {
-  "description": "Developer questions about the official MCP C# SDK, answered from its conceptual docs. Each question lists the page that answers it. Questions are written the way a developer would ask, so some reuse the docs' own words and some don't.",
+  "description": "Developer questions about the official MCP C# SDK, answered from its conceptual docs. Each question lists the page that answers it. Questions are written the way a developer would ask, so some reuse the docs' own words and some don't. The unanswerable questions are about topics the docs don't cover.",
   "source": {
     "repository": "https://github.com/modelcontextprotocol/csharp-sdk",
     "commit": "64cfd66b147553d8cf953f9e2a374aae96014968",
@@ -28,5 +28,12 @@
     { "question": "How do I send log messages that the client can show?", "expected": ["concepts/logging/logging.md"] },
     { "question": "How do I define a reusable prompt template on the server?", "expected": ["concepts/prompts/prompts.md"] },
     { "question": "How can a tool show an interactive UI to the user?", "expected": ["concepts/apps/apps.md"] }
+  ],
+  "unanswerable": [
+    "How do I deploy my MCP server to Kubernetes with Helm?",
+    "How do I write unit tests for my tools with xUnit?",
+    "How do I generate an OpenAPI description of my server?",
+    "Can I write my MCP server in F#?",
+    "How do I translate my tool descriptions into other languages?"
   ]
 }

@@ -42,7 +42,8 @@ builder.Services.AddSingleton(services => new Reranker(
         ? null
         : new RerankClient(new HttpClient(), new Uri(options.RerankEndpoint), options.RerankModel, options.RerankApiKey),
     options,
-    services.GetRequiredService<ILogger<Reranker>>()));
+    services.GetRequiredService<ILogger<Reranker>>())
+{ Timeout = options.RerankTimeout });
 builder.Services.AddSingleton<FolderWatcher>();
 builder.Services.AddSingleton(resources);
 builder.Services.AddSingleton<DocsResources>();
@@ -69,12 +70,13 @@ var app = builder.Build();
 await app.Services.GetRequiredService<DocsResources>().RefreshAsync();
 
 app.Services.GetRequiredService<ILogger<DocsRagOptions>>().LogInformation(
-    "docs-rag-mcp is using {Model}, {SearchMode} search and the index at {Database}; folder watching is {Watch}; reranking is {Rerank}",
+    "docs-rag-mcp is using {Model}, {SearchMode} search and the index at {Database}; folder watching is {Watch}; reranking is {Rerank}; {Aliases} aliases",
     options.EmbeddingModelId,
     options.SearchMode.ToString().ToLowerInvariant(),
     options.DatabasePath,
     options.Watch ? "on" : "off",
-    options.RerankEndpoint is null ? "off" : $"on ({options.RerankEndpoint}, top {options.RerankCandidates})");
+    options.RerankEndpoint is null ? "off" : $"on ({options.RerankEndpoint}, top {options.RerankCandidates})",
+    options.Aliases.Count);
 
 await app.RunAsync();
 return 0;

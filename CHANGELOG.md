@@ -4,6 +4,69 @@
 
 - reStructuredText (`.rst`) and AsciiDoc (`.adoc`) files are split at their headings, like Markdown: AsciiDoc `=`/`==`/`===` headings, and reStructuredText underlined (or overlined) headings, with the level from the order the underline styles first appear. Lines inside AsciiDoc `----` and `....` blocks are not headings (#16)
 
+## 0.14.1 - 2026-12-17
+
+- Security: updates Microsoft.Data.Sqlite, Microsoft.Extensions.Hosting and System.Numerics.Tensors to 11.0.1, so the server no longer depends on System.Text.Json 11.0.0, which is affected by two .NET denial-of-service vulnerabilities (CVE-2026-128145, GHSA-jhxf-6qff-p2jg, and CVE-2026-136570, GHSA-mr7c-36pq-2g89). Restoring the project also no longer fails with warning NU1903
+- No new dependency
+
+## 0.14.0 - 2026-12-08
+
+- `index_folder` names the files that have no text to search, such as a scanned PDF without a text layer or an empty file. They used to be indexed with 0 chunks without a word, so search could never find them. `list_sources` shows them as "no text found", and the server logs a warning for each one, also when a watched folder is synced
+- No new dependency
+
+## 0.13.0 - 2026-12-08
+
+- OpenDocument Text (`.odt`) files keep their lists and tables readable, as Word files do: list items become "- " lines with their paragraphs together, and table rows become cells separated by " | " (#38, by @VInthiranathan)
+
+## 0.12.1 - 2026-12-04
+
+- The README explains how to measure search quality on your own documents: the question file format, the command, and what the evaluations so far showed (#35)
+- The server itself is unchanged
+
+## 0.12.0 - 2026-12-04
+
+- `index_folder` and `list_sources` name the words from `DOCSRAG_ALIASES` that no passage contains, for example after the documents renamed something, since the aliases that add them can't find anything
+- `samples/eval/mcp-csharp-sdk-alias-guards.json`: 6 questions that use alias words in their other meaning. They showed that mapping "load balancer" and "HTTP headers" pushed right answers down, so the alias file for the SDK docs now has 3 lines, with the same results on the real questions
+- The evaluation reports the gap between the best passage and the best passage from another page. On the handbook it separates 5 of the 6 questions without an answer, where the score alone separated 2. On the SDK docs it separates none
+- No new dependency
+
+## 0.11.1 - 2026-12-04
+
+- `samples/eval/eval.cs` reports a 95% interval for each search mode and for its difference from hybrid search, from 10,000 resamples of the questions (bootstrap). Reranking's gain on the written SDK questions is +2 to +12, so it is real. On the real questions it is -2 to +6, so it may be no gain at all
+- It also lists the questions that no search mode finds in the top 20. Their answer usually uses other words, which `DOCSRAG_ALIASES` can map
+- No new dependency
+
+## 0.11.0 - 2026-12-03
+
+- `DOCSRAG_ALIASES` (`--aliases`): a text file of words people use for things the documents call something else, such as `middleware = filters`. When a question contains one of these words, the documents' terms are added to it before searching
+- `samples/eval/mcp-csharp-sdk-aliases.txt`: with these 4 lines, hybrid search puts the right page first for 25 of the 30 real questions instead of 21, and finds all 30 in the top 20. The written SDK questions rank as before
+- No new dependency
+
+## 0.10.1 - 2026-12-03
+
+- `samples/eval/mcp-csharp-sdk-real-questions.json`: 30 questions about the MCP C# SDK docs taken word for word from the titles of its GitHub discussions and issues, each with a link to where it was asked, and 5 the docs don't answer. Hybrid search puts the right page first for 21 of them and reranking for 23. The 3 it never finds use words the docs don't, such as "middleware" for filters
+- `samples/eval/eval.cs` counts the tokens an assistant reads to reach the right page, with the GPT-4o tokenizer. On the SDK docs, reranking halves them (238 instead of 477 on average) and never puts the right page lower than 4th
+- The README gives the results for 10 and 40 reranked passages. On the SDK docs they are the same as for 20. On the real questions, 40 brings 2 more right pages into the top 20 but puts one fewer first, so the default stays at 20
+- The evaluation uses `Microsoft.ML.Tokenizers` to count tokens. The server has no new dependency
+
+## 0.10.0 - 2026-12-03
+
+- Index OpenDocument Text (`.odt`) files, splitting at outline levels 1 to 3 (#18)
+- The release workflow keeps an existing GitHub release when it is re-run, so a release that failed while waiting for NuGet can finish with "Re-run failed jobs" (#25)
+- README: a Contributors section
+- No new dependency
+
+## 0.9.0 - 2026-12-02
+
+- Hybrid search no longer counts a match on very common words as a full keyword match. SQLite gives a word found in half of the passages or more a BM25 weight of 0.000001, and keyword scores were divided by the best one, so when only such words matched, the best match still got the full keyword score. Keyword scores are now divided by at least 0.01. On both evaluation sets, every question is ranked as before
+- `samples/eval/eval.cs` asks for 20 passages and also reports how often the right page is among them (recall@20). These are the passages a reranker chooses from by default. On the SDK docs, hybrid search has the right page in the top 20 for all 22 questions, so the 3 that reranking still gets wrong are the reranker's own choices
+- The evaluation sets have questions that the documents don't answer, 6 for the handbook and 5 for the SDK docs, and the evaluation reports the score of their best passage. A score cutoff can't tell them apart from answerable questions: on the SDK docs, the best of them scores 0.70, more than the median answerable question
+- The evaluation warns when a rerank call fails or times out, since the search then keeps its normal order
+- The README gives the time reranking takes on CPU: about 25 seconds for 20 passages on 4 cores, and 43 seconds on 2, which is over the 30-second limit (now configurable with `DOCSRAG_RERANK_TIMEOUT`)
+- `DOCSRAG_RERANK_TIMEOUT` (`--rerank-timeout`): how long a rerank call may take, in seconds, before the normal ranking is used instead. Defaults to 30, must be at least 1 (#17)
+- README: a configuration example for Jina reranking (#19)
+- No new dependency
+
 ## 0.8.0 - 2026-11-26
 
 - Optional reranking: `search_docs` can reorder its best passages with a cross-encoder model. Set `DOCSRAG_RERANK_ENDPOINT` (`--rerank-endpoint`) to any endpoint that speaks the Cohere-style `/rerank` API, such as llama.cpp's `llama-server --reranking` with `bge-reranker-v2-m3` for a fully local setup, or Cohere, Jina, vLLM or Infinity. `DOCSRAG_RERANK_MODEL` (`--rerank-model`) picks the model and `DOCSRAG_RERANK_API_KEY` is sent as a bearer token

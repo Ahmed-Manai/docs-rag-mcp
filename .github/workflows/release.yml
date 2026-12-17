@@ -49,10 +49,16 @@ jobs:
             found { print }
           ' CHANGELOG.md > release-notes.md
 
+      # A re-run (for example after NuGet was slow) keeps the release that the first run created.
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --title "$GITHUB_REF_NAME" --notes-file release-notes.md
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists, keeping it."
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/*.nupkg --title "$GITHUB_REF_NAME" --notes-file release-notes.md
+          fi
 
       # Trusted publishing: exchanges this workflow's GitHub token for a NuGet API key that expires after an hour.
       - name: Sign in to NuGet

@@ -1,5 +1,5 @@
 {
-  "description": "Employee questions about the sample handbook in samples/handbook. Each question lists the section that answers it, as 'file > heading'. Most questions use different words from the handbook.",
+  "description": "Employee questions about the sample handbook in samples/handbook. Each question lists the section that answers it, as 'file > heading'. Most questions use different words from the handbook. The unanswerable questions are about topics the handbook doesn't cover.",
   "source": {
     "folder": "samples/handbook"
   },
@@ -18,5 +18,13 @@
     { "question": "When can I get access to production systems?", "expected": ["onboarding.md > Accounts and access"] },
     { "question": "Who can I ask the questions I don't want to ask my boss?", "expected": ["onboarding.md > Your buddy"] },
     { "question": "When do we agree on my goals for the first three months?", "expected": ["onboarding.md > End of the first week"] }
+  ],
+  "unanswerable": [
+    "How many days of paid vacation do I get each year?",
+    "Who do I tell when I'm sick and can't work?",
+    "Can I rent a car on a business trip?",
+    "Does the company pay for a gym membership?",
+    "How long is parental leave?",
+    "Can I bring my dog to the office?"
   ]
 }

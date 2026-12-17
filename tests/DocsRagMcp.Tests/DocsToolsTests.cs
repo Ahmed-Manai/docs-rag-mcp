@@ -133,6 +133,22 @@ public sealed class DocsToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task Files_without_text_are_named_by_index_folder_and_list_sources()
+    {
+        _server.Docs.Write("guide.md", "# Setup\nInstall the app.");
+        var scan = _server.Docs.Write("scan.md", "  \n\n  ");
+
+        var indexed = await _server.Tools.IndexFolderAsync(_server.Docs.Path);
+        var listed = await _server.Tools.ListSourcesAsync();
+        var again = await _server.Tools.IndexFolderAsync(_server.Docs.Path);
+
+        Assert.Contains($"1 files have no text to search, so search can't find them. A scanned PDF needs OCR first, for example with OCRmyPDF:\n- {scan}", indexed);
+        Assert.Contains($"- {scan} (no text found, indexed ", listed);
+        Assert.Contains("guide.md (1 chunks, indexed ", listed);
+        Assert.DoesNotContain("no text", again);
+    }
+
+    [Fact]
     public async Task List_sources_starts_with_the_index_file_and_its_embedding_model()
     {
         var empty = await _server.Tools.ListSourcesAsync();

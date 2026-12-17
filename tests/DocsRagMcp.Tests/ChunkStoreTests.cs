@@ -24,6 +24,17 @@ public sealed class ChunkStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Finds_whether_a_passage_contains_every_word()
+    {
+        await _store.ReplaceSourceAsync(Doc("a.md"), "h1", [Chunk(0, "The in-memory transport", 1, 0, 0), Chunk(1, "Filters", 0, 1, 0)]);
+
+        Assert.True(await _store.ContainsWordsAsync("in-memory transport"));
+        Assert.True(await _store.ContainsWordsAsync("filters"));
+        Assert.False(await _store.ContainsWordsAsync("memory filters"));
+        Assert.False(await _store.ContainsWordsAsync("middleware"));
+    }
+
+    [Fact]
     public async Task Search_can_be_limited_to_a_folder()
     {
         await _store.ReplaceSourceAsync(Doc("team-a/notes.md"), "h1", [Chunk(0, "alpha", 1, 0, 0)]);

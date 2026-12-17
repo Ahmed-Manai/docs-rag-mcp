@@ -1,0 +1,47 @@
+{
+  "description": "Real questions about the official MCP C# SDK, taken word for word from the titles of its GitHub discussions and issues, typos included. Each lists the docs page that answers it, as of the commit below, and the discussion or issue it comes from. The unanswerable ones are real questions the docs don't cover. Unlike mcp-csharp-sdk-docs.json, nobody wrote these while reading the docs, so they test search on the words developers actually use.",
+  "source": {
+    "repository": "https://github.com/modelcontextprotocol/csharp-sdk",
+    "commit": "64cfd66b147553d8cf953f9e2a374aae96014968",
+    "folder": "docs"
+  },
+  "questions": [
+    { "question": "How to report to LLM progress by MCP tool (using http stream SSE transport), when a long operation requires time to complete", "expected": ["concepts/progress/progress.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/1154" },
+    { "question": "How to implement Progress Reporting in C# SDK", "expected": ["concepts/progress/progress.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/571" },
+    { "question": "Do exist any way to add a middleware to \"count\" all tool invokations ?", "expected": ["concepts/filters.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/1220" },
+    { "question": "How to implement a \"tool middleware\"?", "expected": ["concepts/filters.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/598" },
+    { "question": "How to intercept a calling to tool of mcp", "expected": ["concepts/filters.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/issues/531" },
+    { "question": "How can we add Authentication And Authorization in MCP?", "expected": ["concepts/identity/identity.md", "concepts/filters.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/135" },
+    { "question": "Authorize with specific JWT scheme and [Authorize(...)] attribute", "expected": ["concepts/identity/identity.md", "concepts/filters.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/issues/968" },
+    { "question": "Looking for hints on how to redefine/reload available tools at runtime", "expected": ["concepts/tools/tools.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/1244" },
+    { "question": "How to dynamically refresh MCP Server Tools at runtime?", "expected": ["concepts/tools/tools.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/625" },
+    { "question": "How to get a list of all tools from the current server?", "expected": ["concepts/tools/tools.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/219" },
+    { "question": "Error handling in tools with structured content", "expected": ["concepts/tools/tools.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/1171" },
+    { "question": "SDK hides exception messages for non-`McpException` exceptions, making debugging difficult", "expected": ["concepts/tools/tools.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/issues/635" },
+    { "question": "How do I return file in current implementation?", "expected": ["concepts/tools/tools.md", "concepts/resources/resources.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/129" },
+    { "question": "Subscribe to Resources", "expected": ["concepts/resources/resources.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/485" },
+    { "question": "Correct way to add resources", "expected": ["concepts/resources/resources.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/378" },
+    { "question": ".WithPrompts construct the list of prompts dynamically.", "expected": ["concepts/prompts/prompts.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/397" },
+    { "question": "Support for Sampling (ISamplingContext) in C# SDK / Example usage", "expected": ["concepts/sampling/sampling.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/issues/739" },
+    { "question": "[QUESTION] : how implement sampling in the MCP client ?", "expected": ["concepts/sampling/sampling.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/issues/393" },
+    { "question": "Client connected to the server does not support sampling.", "expected": ["concepts/sampling/sampling.md", "concepts/capabilities/capabilities.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/308" },
+    { "question": "What's the intended usage for `IMcpClient.ServerCapabilities`?", "expected": ["concepts/capabilities/capabilities.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/722" },
+    { "question": "How to create Streamable HTTP server?", "expected": ["concepts/transports/transports.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/549" },
+    { "question": "In-proc MCP server.", "expected": ["concepts/transports/transports.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/435" },
+    { "question": "Provide example for in-process communication with MCP Server", "expected": ["concepts/transports/transports.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/issues/596" },
+    { "question": "Guidance on migrating from SSE to Streamable HTTP in MCP SDK C#", "expected": ["concepts/stateless/stateless.md", "concepts/transports/transports.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/790" },
+    { "question": "Deployment on Multiple Instances", "expected": ["concepts/stateless/stateless.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/556" },
+    { "question": "Strategy for multi instances server without loadbalancer affinity", "expected": ["concepts/stateless/stateless.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/638" },
+    { "question": "MCP Server Code Accessing URL Context Set by MCP Client?", "expected": ["concepts/httpcontext/httpcontext.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/692" },
+    { "question": "Make HTTP parameters (HEADER, URL etc.. available to endpoints)", "expected": ["concepts/httpcontext/httpcontext.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/issues/680" },
+    { "question": "Logging on server", "expected": ["concepts/logging/logging.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/446" },
+    { "question": "How to properly Log MCP servers from MCP Client? Serilog/Sumo", "expected": ["concepts/logging/logging.md"], "from": "https://github.com/modelcontextprotocol/csharp-sdk/discussions/432" }
+  ],
+  "unanswerable": [
+    "Export Control Classification Number for these packages?",
+    "mongodb-mcp-server",
+    "Are there any packages that can handle JSON formatting and support different date formats?",
+    "Localization support for prompts/list and Japanese text encoding issue",
+    "Other languages vs. C#"
+  ]
+}
