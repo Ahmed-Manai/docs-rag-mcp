@@ -16,7 +16,7 @@
 
 An [MCP](https://modelcontextprotocol.io) server, written in C#, that lets Claude, GitHub Copilot, Cursor and other AI assistants search **your own documents** with retrieval-augmented generation (RAG).
 
-Point it at a folder of Markdown, reStructuredText, AsciiDoc, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
+Point it at a folder of Markdown, reStructuredText, AsciiDoc, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
 
 - **Runs fully local** with [Ollama](https://ollama.com), or uses OpenAI or Azure OpenAI embeddings
 - **One file, no database server**: the index is a single SQLite file
@@ -28,6 +28,7 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, text, HTML, Word, 
 - **Reads PowerPoint presentations**: `.pptx` text shapes are indexed in presentation order and cited by slide number and title when available. Speaker notes are excluded.
 - **Reads Word documents**: `.docx` files are split at their Title and Heading 1 to 3 paragraphs, in any language version of Word, with lists and tables kept readable
 - **Reads reStructuredText and AsciiDoc**: `.rst` and `.adoc` files are split at their headings, like Markdown
+- **Reads Jupyter notebooks**: Markdown headings name sections, code cells stay with the surrounding text, and cell outputs are skipped
 - **Reads EPUB books**: XHTML chapters follow the book’s reading order and are split at headings
 - **Reads OpenDocument Text documents**: `.odt` files are split at outline levels 1 to 3, with lists and tables kept readable
 - **Ignores front matter**: YAML front matter from Jekyll, Hugo, Docusaurus or Obsidian is left out of the index, and its `title` names the text before the first heading
@@ -59,7 +60,7 @@ Neither "Spain" nor "month" appears in the document. The search matches on meani
 ```mermaid
 flowchart LR
     A[AI assistant<br/>Claude, Copilot, Cursor] -- MCP over stdio --> B[docs-rag-mcp]
-    B -- index_folder --> C[Read .md / .rst / .adoc / .txt / .html / .docx / .odt / .epub / .pptx / .pdf<br/>split by heading, slide or page<br/>chunk with overlap]
+    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .txt / .html / .docx / .odt / .epub / .pptx / .pdf<br/>split by heading, slide or page<br/>chunk with overlap]
     C --> D[Embedding model<br/>Ollama, OpenAI, Azure OpenAI]
     D --> E[(SQLite<br/>chunks + vectors)]
     B -- search_docs --> D
@@ -177,7 +178,7 @@ It answers from the "Working from another country" section of `remote-work.md`, 
 
 | Tool | What it does |
 |------|--------------|
-| `index_folder` | Indexes the Markdown, reStructuredText, AsciiDoc, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint and PDF files in a folder and its subfolders. Unchanged files are skipped and deleted files are removed. Files that couldn't be read, and files with no text to search such as scanned PDFs, are named. The folder is then watched and kept in sync. |
+| `index_folder` | Indexes the Markdown, reStructuredText, AsciiDoc, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint and PDF files in a folder and its subfolders. Unchanged files are skipped and deleted files are removed. Files that couldn't be read, and files with no text to search such as scanned PDFs, are named. The folder is then watched and kept in sync. |
 | `search_docs` | Returns the passages closest in meaning to a question, with file, section and score. Optional `topK` (1-20) and `folder`, which limits the search to part of the index (see below). |
 | `list_sources` | Shows where the index is, its size and the embedding model that built it, then lists the indexed files with their number of chunks, or "no text found", and when they were indexed, and the watched folders. |
 | `remove_from_index` | Removes a file, or every file in a folder, from the index, and stops watching the folder. Files on disk are never touched. |
@@ -202,7 +203,7 @@ Every indexed file is also an [MCP resource](https://modelcontextprotocol.io/spe
 |---|---|
 | URI | The file's `file://` URI, for example `file:///home/me/notes/handbook/travel.md` or `file:///C:/Users/me/notes/handbook/travel.md` |
 | Name | The indexed folder and the path inside it, for example `handbook/travel.md` |
-| Content | Markdown and text files as they are on disk. HTML, Word, OpenDocument Text, EPUB, PowerPoint and PDF files as the text extracted for the index, with PDF pages marked `[page 2]` |
+| Content | Markdown and text files as they are on disk. Jupyter notebooks, HTML, Word, OpenDocument Text, EPUB, PowerPoint and PDF files as the text extracted for the index, with PDF pages marked `[page 2]` |
 | MIME type | `text/markdown` for Markdown files, `text/plain` for everything else |
 
 The list follows the index: when files are indexed, changed or removed, the server sends `notifications/resources/list_changed`.

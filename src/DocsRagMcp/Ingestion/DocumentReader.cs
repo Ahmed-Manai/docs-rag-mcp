@@ -10,7 +10,7 @@ namespace DocsRagMcp.Ingestion;
 /// <summary>A piece of a document, with a readable location such as a Markdown heading or a PDF page.</summary>
 public sealed record DocumentPart(string Text, string? Location);
 
-/// <summary>Turns Markdown, plain-text, HTML, Word, OpenDocument Text, EPUB, PowerPoint and PDF files into text parts that keep track of where they came from.</summary>
+/// <summary>Turns supported documents into text parts that keep track of where they came from.</summary>
 public static partial class DocumentReader
 {
     private static readonly HashSet<string> MarkdownExtensions =
@@ -29,7 +29,7 @@ public static partial class DocumentReader
         new(StringComparer.OrdinalIgnoreCase) { ".html", ".htm" };
 
     public static IReadOnlyCollection<string> SupportedExtensions { get; } =
-        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. HtmlExtensions, ".docx", ".odt", ".epub", ".pptx", ".pdf"];
+        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. HtmlExtensions, ".docx", ".odt", ".epub", ".ipynb", ".pptx", ".pdf"];
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
@@ -70,6 +70,12 @@ public static partial class DocumentReader
             return ReadEpub(stream);
         }
 
+        if (extension.Equals(".ipynb", StringComparison.OrdinalIgnoreCase))
+        {
+            using var stream = File.OpenRead(path);
+            return ReadNotebook(stream);
+        }
+
         if (HtmlExtensions.Contains(extension))
         {
             // Parsed from the stream, so the page's <meta charset> is respected.
@@ -104,17 +110,26 @@ public static partial class DocumentReader
         var current = new StringBuilder();
         var lines = markdown.ReplaceLineEndings("\n").Split('\n');
         var start = FindFrontMatterEnd(lines, out var heading);
-        var inCodeBlock = false;
+        string? fence = null;
 
         foreach (var line in lines.AsSpan(start))
         {
             var trimmed = line.TrimStart();
 
-            if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
+            if (fence is not null)
             {
-                inCodeBlock = !inCodeBlock;
+                if (trimmed.StartsWith(fence, StringComparison.Ordinal)
+                    && trimmed.TrimEnd().AsSpan().Trim(fence[0]).IsEmpty)
+                {
+                    fence = null;
+                }
             }
-            else if (!inCodeBlock && TryParseHeading(trimmed, out var title))
+            else if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
+            {
+                var length = trimmed.Length - trimmed.AsSpan().TrimStart(trimmed[0]).Length;
+                fence = trimmed[..length];
+            }
+            else if (TryParseHeading(trimmed, out var title))
             {
                 Flush();
                 heading = title;
