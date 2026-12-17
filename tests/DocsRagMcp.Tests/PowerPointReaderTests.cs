@@ -1,0 +1,54 @@
+using System.IO.Compression;
+using DocsRagMcp.Ingestion;
+
+namespace DocsRagMcp.Tests;
+
+public sealed class PowerPointReaderTests
+{
+    [Fact]
+    public void Reads_slides_in_presentation_order_with_title_and_fallback()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("deck.PPTX");
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            void Add(string name, string xml)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry("ppt/" + name).Open());
+                writer.Write(xml);
+            }
+
+            Add("presentation.xml", """
+                <p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                    xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                  <p:sldIdLst><p:sldId r:id="b"/><p:sldId r:id="a"/></p:sldIdLst>
+                </p:presentation>
+                """);
+            Add("_rels/presentation.xml.rels", """
+                <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship Id="a" Target="slides/slide1.xml"/>
+                  <Relationship Id="b" Target="/ppt/slides/slide2.xml"/>
+                </Relationships>
+                """);
+            string Slide(string placeholder, string text) => $"""
+                <p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                    xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <p:sp>{placeholder}<p:txBody>
+                    <a:p><a:r><a:t>{text}</a:t></a:r><a:r><a:t> plan</a:t></a:r></a:p>
+                  </p:txBody></p:sp>
+                  <p:sp><p:txBody><a:p><a:r><a:t>Details</a:t></a:r></a:p></p:txBody></p:sp>
+                </p:sld>
+                """;
+            Add("slides/slide1.xml", Slide("", "Backup"));
+            Add("slides/slide2.xml", Slide("<p:ph type=\"ctrTitle\"/>", "Launch"));
+        }
+
+        Assert.True(DocumentReader.IsSupported(path));
+        var slides = DocumentReader.Read(path);
+        Assert.Equal(2, slides.Count);
+        Assert.Equal("Slide 1: Launch plan", slides[0].Location);
+        Assert.Contains("Details", slides[0].Text);
+        Assert.Equal("Slide 2", slides[1].Location);
+        Assert.Contains("Backup plan", slides[1].Text);
+    }
+}

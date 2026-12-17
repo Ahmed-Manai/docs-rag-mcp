@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- PowerPoint (`.pptx`) text shapes are indexed in presentation order and cited by slide number and title when available (#41, #43)
+
 ## 0.15.0 - 2026-12-17
 
 - EPUB (`.epub`) books are indexed in reading order, with XHTML headings as section names (#36, #44, by @VInthiranathan)
