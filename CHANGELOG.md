@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- reStructuredText (`.rst`) and AsciiDoc (`.adoc`) files are split at their headings, like Markdown: AsciiDoc `=`/`==`/`===` headings, and reStructuredText underlined (or overlined) headings, with the level from the order the underline styles first appear. Lines inside AsciiDoc `----` and `....` blocks are not headings (#16)
+
 ## 0.14.1 - 2026-12-17
 
 - Security: updates Microsoft.Data.Sqlite, Microsoft.Extensions.Hosting and System.Numerics.Tensors to 11.0.1, so the server no longer depends on System.Text.Json 11.0.0, which is affected by two .NET denial-of-service vulnerabilities (CVE-2026-128145, GHSA-jhxf-6qff-p2jg, and CVE-2026-136570, GHSA-mr7c-36pq-2g89). Restoring the project also no longer fails with warning NU1903
