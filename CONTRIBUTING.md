@@ -38,13 +38,27 @@ You can also open the repository in GitHub Codespaces and work entirely in the b
 5. If users will notice the change, add a line under a new `## Unreleased` heading in `CHANGELOG.md`.
 6. Open a pull request and fill in the template. CI builds and tests it on Linux, Windows and macOS.
 
+## When main moves on
+
+Other pull requests may be merged while yours is open, and a release changes `CHANGELOG.md` and the version, so your branch can end up in conflict with `main`. That's expected and not your fault.
+
+- **Merge or rebase, whichever you prefer.** Pull requests are squash-merged, so your branch's history doesn't matter: `main` gets one commit, with you as its author. Force-pushing a rebased branch is fine too.
+- **Keep what's on `main`.** When `main` added a line next to yours, such as a file extension in `SupportedExtensions` or a format in the README, keep both.
+- **Changelog:** if a release turned `## Unreleased` into a version heading, add a new `## Unreleased` heading above it and move your line there.
+
+If a conflict isn't clear, say so in the pull request. I'll tell you which lines to keep, or fix it in the review.
+
+## Credit
+
+When your pull request is merged, the commit on `main` is yours. The release that ships it names you in `CHANGELOG.md`, and the README's Contributors list says what you built.
+
 ## Project layout
 
 | Path | What's there |
 |------|--------------|
 | `src/DocsRagMcp/Tools/` | The MCP tools (`index_folder`, `search_docs`, `list_sources`, `remove_from_index`) |
 | `src/DocsRagMcp/Resources/` | The indexed files as MCP resources |
-| `src/DocsRagMcp/Ingestion/` | Reading Markdown, text, HTML, Word and PDF files, and chunking |
+| `src/DocsRagMcp/Ingestion/` | Reading each file format (one `DocumentReader.*.cs` file per format), and chunking |
 | `src/DocsRagMcp/Indexing/` | Folder sync and the allowed-folder checks |
 | `src/DocsRagMcp/Storage/` | SQLite storage and vector search |
 | `src/DocsRagMcp/Embeddings/` | Ollama, OpenAI and Azure OpenAI clients |
