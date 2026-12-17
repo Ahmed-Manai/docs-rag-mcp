@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1 - 2026-12-17
+
+- Security: updates Microsoft.Data.Sqlite, Microsoft.Extensions.Hosting and System.Numerics.Tensors to 11.0.1, so the server no longer depends on System.Text.Json 11.0.0, which is affected by two .NET denial-of-service vulnerabilities (CVE-2026-128145, GHSA-jhxf-6qff-p2jg, and CVE-2026-136570, GHSA-mr7c-36pq-2g89). Restoring the project also no longer fails with warning NU1903
+- No new dependency
+
 ## 0.14.0 - 2026-12-08
 
 - `index_folder` names the files that have no text to search, such as a scanned PDF without a text layer or an empty file. They used to be indexed with 0 chunks without a word, so search could never find them. `list_sources` shows them as "no text found", and the server logs a warning for each one, also when a watched folder is synced
