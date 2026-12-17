@@ -16,15 +16,16 @@
 
 An [MCP](https://modelcontextprotocol.io) server, written in C#, that lets Claude, GitHub Copilot, Cursor and other AI assistants search **your own documents** with retrieval-augmented generation (RAG).
 
-Point it at a folder of Markdown, reStructuredText, AsciiDoc, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
+Point it at a folder of Markdown, reStructuredText, AsciiDoc, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
 
 - **Runs fully local** with [Ollama](https://ollama.com), or uses OpenAI or Azure OpenAI embeddings
 - **One file, no database server**: the index is a single SQLite file
 - **Incremental**: re-indexing only embeds files that changed, and drops files you deleted
 - **Stays in sync**: indexed folders are watched, so new, edited and deleted files are picked up on their own, even changes made while the server was stopped
-- **Cites its sources**: every passage comes with its file path and heading or PDF page
+- **Cites its sources**: every passage comes with its file path and heading, slide or PDF page
 - **Indexed files are MCP resources**: clients can list them and attach a whole document to the conversation
 - **Reads HTML too**: saved web pages and generated docs sites are split at their headings, without scripts, styles, menus, headers and footers
+- **Reads PowerPoint presentations**: `.pptx` text shapes are indexed in presentation order and cited by slide number and title when available. Speaker notes are excluded.
 - **Reads Word documents**: `.docx` files are split at their Title and Heading 1 to 3 paragraphs, in any language version of Word, with lists and tables kept readable
 - **Reads reStructuredText and AsciiDoc**: `.rst` and `.adoc` files are split at their headings, like Markdown
 - **Reads Jupyter notebooks**: Markdown headings name sections, code cells stay with the surrounding text, and cell outputs are skipped
@@ -59,7 +60,7 @@ Neither "Spain" nor "month" appears in the document. The search matches on meani
 ```mermaid
 flowchart LR
     A[AI assistant<br/>Claude, Copilot, Cursor] -- MCP over stdio --> B[docs-rag-mcp]
-    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .txt / .html / .docx / .odt / .epub / .pdf<br/>split by heading or page<br/>chunk with overlap]
+    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .txt / .html / .docx / .odt / .epub / .pptx / .pdf<br/>split by heading, slide or page<br/>chunk with overlap]
     C --> D[Embedding model<br/>Ollama, OpenAI, Azure OpenAI]
     D --> E[(SQLite<br/>chunks + vectors)]
     B -- search_docs --> D
@@ -177,7 +178,7 @@ It answers from the "Working from another country" section of `remote-work.md`, 
 
 | Tool | What it does |
 |------|--------------|
-| `index_folder` | Indexes the Markdown, reStructuredText, AsciiDoc, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB and PDF files in a folder and its subfolders. Unchanged files are skipped and deleted files are removed. Files that couldn't be read, and files with no text to search such as scanned PDFs, are named. The folder is then watched and kept in sync. |
+| `index_folder` | Indexes the Markdown, reStructuredText, AsciiDoc, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint and PDF files in a folder and its subfolders. Unchanged files are skipped and deleted files are removed. Files that couldn't be read, and files with no text to search such as scanned PDFs, are named. The folder is then watched and kept in sync. |
 | `search_docs` | Returns the passages closest in meaning to a question, with file, section and score. Optional `topK` (1-20) and `folder`, which limits the search to part of the index (see below). |
 | `list_sources` | Shows where the index is, its size and the embedding model that built it, then lists the indexed files with their number of chunks, or "no text found", and when they were indexed, and the watched folders. |
 | `remove_from_index` | Removes a file, or every file in a folder, from the index, and stops watching the folder. Files on disk are never touched. |
@@ -202,7 +203,7 @@ Every indexed file is also an [MCP resource](https://modelcontextprotocol.io/spe
 |---|---|
 | URI | The file's `file://` URI, for example `file:///home/me/notes/handbook/travel.md` or `file:///C:/Users/me/notes/handbook/travel.md` |
 | Name | The indexed folder and the path inside it, for example `handbook/travel.md` |
-| Content | Markdown and text files as they are on disk. Jupyter notebooks, HTML, Word, OpenDocument Text, EPUB and PDF files as the text extracted for the index, with PDF pages marked `[page 2]` |
+| Content | Markdown and text files as they are on disk. Jupyter notebooks, HTML, Word, OpenDocument Text, EPUB, PowerPoint and PDF files as the text extracted for the index, with PDF pages marked `[page 2]` |
 | MIME type | `text/markdown` for Markdown files, `text/plain` for everything else |
 
 The list follows the index: when files are indexed, changed or removed, the server sends `notifications/resources/list_changed`.
@@ -328,7 +329,7 @@ An alias can also hurt, because a word can mean something else in another questi
 
 The article [I built a local RAG server for Claude and Copilot in C#. Here is what I learned about search.](https://dev.to/ahmed_manai/i-built-a-local-rag-server-for-claude-and-copilot-in-c-here-is-what-i-learned-about-search-2h3) walks through these choices and what they changed in the search results.
 
-- **Chunking follows the document's structure.** Markdown, HTML, Word, OpenDocument Text and EPUB documents are split at headings and PDFs by page before being cut into chunks, so every passage knows where it came from. Chunks break at paragraph boundaries when they can, and overlap a little so an idea that spans two chunks can still be found.
+- **Chunking follows the document's structure.** Markdown, HTML, Word, OpenDocument Text and EPUB documents are split at headings, PowerPoint presentations by slide and PDFs by page before being cut into chunks, so every passage knows where it came from. Chunks break at paragraph boundaries when they can, and overlap a little so an idea that spans two chunks can still be found.
 - **Each chunk is embedded with its context.** The text sent to the embedding model starts with the file name and heading (for example `travel-and-expenses.md > Hotels`). A short passage like "220 EUR in Paris" then still matches a question about hotel budgets.
 - **Brute-force cosine search over SQLite.** Vectors are stored as blobs and compared with `TensorPrimitives.CosineSimilarity`, which uses SIMD. For personal and team document sets (up to tens of thousands of chunks) this stays fast and needs no native vector extension. A vector index is on the roadmap for larger sets.
 - **Hybrid ranking.** Embeddings are good at meaning but can miss exact terms: in testing, "require a login" matched a page about *logging*. Each chunk is therefore also indexed with SQLite's built-in FTS5 full-text search (porter stemming, headings weighted twice as much as body text). A search scores the candidates both ways, scales both scores to 0..1 and blends them 90% meaning, 10% keywords. Keywords settle close calls without outvoting a clearly better meaning match. Keyword scores are divided by the best one, but never by less than 0.01: SQLite gives a word found in half of the passages or more a weight of 0.000001, so without that floor, a match on only such words would still count as a full keyword match. Reciprocal rank fusion was tried first, but it let any passage that shared a word with the question beat the best meaning match, and it pushed correct answers down on plain-language questions. The score shown next to each passage is still the cosine similarity.
@@ -441,7 +442,7 @@ src/DocsRagMcp/
   Resources/DocsResources.cs  indexed files as MCP resources
   Indexing/DocumentIndexer.cs folder sync: hash, read, chunk, embed, store
   Indexing/PathGuard.cs       allowed-folder checks
-  Ingestion/DocumentReader*.cs Markdown, text, HTML, Word, OpenDocument Text, EPUB and PDF reading
+  Ingestion/DocumentReader*.cs Markdown, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint and PDF reading
   Ingestion/TextChunker.cs    chunking with overlap
   Storage/ChunkStore.cs       SQLite storage, vector and keyword search, rank fusion
   Storage/KeywordQuery.cs     turns a question into a safe FTS5 query
@@ -464,6 +465,7 @@ Thanks to everyone who has contributed:
 - [@daocuong11](https://github.com/daocuong11): the `DOCSRAG_RERANK_TIMEOUT` setting (#20) and reStructuredText and AsciiDoc headings (#46)
 - [@SACHHH05](https://github.com/SACHHH05): the Jina reranking example (#22)
 - [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21), its lists and tables (#38), and the EPUB reader (#44)
+- [@Christiansada](https://github.com/Christiansada): the PowerPoint reader (#43)
 
 ## License
 

@@ -4,6 +4,11 @@
 
 - Index Markdown and code cells from Jupyter notebooks (`.ipynb`), with Markdown headings as section names (#49)
 
+## 0.16.0 - 2026-12-17
+
+- PowerPoint (`.pptx`) text shapes are indexed in presentation order and cited by slide number and title when available. Speaker notes are left out (#41, #43, by @Christiansada)
+- No new dependency
+
 ## 0.15.0 - 2026-12-17
 
 - EPUB (`.epub`) books are indexed in reading order, with XHTML headings as section names (#36, #44, by @VInthiranathan)
