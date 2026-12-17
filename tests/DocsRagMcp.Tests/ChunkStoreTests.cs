@@ -126,5 +126,60 @@ public sealed class ChunkStoreTests : IDisposable
 
     private string Doc(string relativePath) => _folder.Combine(relativePath.Split('/'));
 
+    [Fact]
+    public async Task Search_sees_files_added_and_removed_after_an_earlier_search()
+    {
+        await _store.ReplaceSourceAsync(Doc("a.md"), "h1", [Chunk(0, "cats", 1, 0, 0)]);
+        Assert.Equal(["cats"], (await _store.SearchAsync(new float[] { 1, 0, 0 }, topK: 5)).Select(hit => hit.Text));
+
+        await _store.ReplaceSourceAsync(Doc("b.md"), "h2", [Chunk(0, "lions", 1, 0.1f, 0)]);
+        Assert.Equal(["cats", "lions"], (await _store.SearchAsync(new float[] { 1, 0, 0 }, topK: 5)).Select(hit => hit.Text));
+
+        await _store.ReplaceSourceAsync(Doc("a.md"), "h3", [Chunk(0, "dogs", 0, 1, 0)]);
+        Assert.Equal(["lions", "dogs"], (await _store.SearchAsync(new float[] { 1, 0, 0 }, topK: 5)).Select(hit => hit.Text));
+
+        await _store.RemoveAsync(Doc("b.md"));
+        Assert.Equal(["dogs"], (await _store.SearchAsync(new float[] { 1, 0, 0 }, topK: 5)).Select(hit => hit.Text));
+    }
+
+    [Fact]
+    public async Task Search_sees_changes_made_by_another_process_on_the_same_index()
+    {
+        await _store.ReplaceSourceAsync(Doc("a.md"), "h1", [Chunk(0, "cats", 1, 0, 0)]);
+        await _store.SearchAsync(new float[] { 1, 0, 0 }, topK: 5);
+
+        var other = new ChunkStore(_folder.Combine("index.db"));
+        await other.ReplaceSourceAsync(Doc("b.md"), "h2", [Chunk(0, "lions", 1, 0, 0)]);
+        await other.RemoveAsync(Doc("a.md"));
+
+        Assert.Equal(["lions"], (await _store.SearchAsync(new float[] { 1, 0, 0 }, topK: 5)).Select(hit => hit.Text));
+    }
+
+    [Fact]
+    public async Task Search_returns_the_same_results_with_and_without_the_vector_cache()
+    {
+        var random = new Random(7);
+        float[] Vector() => [.. Enumerable.Range(0, 8).Select(_ => (float)random.NextDouble() - 0.5f)];
+        for (var file = 0; file < 10; file++)
+        {
+            var folder = file % 2 == 0 ? "team-a" : "team-b";
+            await _store.ReplaceSourceAsync(
+                Doc($"{folder}/file{file}.md"), $"h{file}", [.. Enumerable.Range(0, 5).Select(i => Chunk(i, $"note {file} {i} budget", Vector()))]);
+        }
+
+        var uncached = new ChunkStore(_folder.Combine("index.db"), cacheVectors: false);
+        for (var q = 0; q < 5; q++)
+        {
+            var query = Vector();
+            IReadOnlyCollection<string>? within = q % 2 == 0 ? null : [Doc("team-b")];
+            var keywords = q == 4 ? "budget" : null;
+
+            var cached = await _store.SearchAsync(query, topK: 5, within: within, keywords: keywords, limit: 12);
+            var expected = await uncached.SearchAsync(query, topK: 5, within: within, keywords: keywords, limit: 12);
+
+            Assert.Equal(expected.Select(hit => (hit.Path, hit.Text, hit.Score)), cached.Select(hit => (hit.Path, hit.Text, hit.Score)));
+        }
+    }
+
     private static ChunkToStore Chunk(int ordinal, string text, params float[] vector) => new(ordinal, null, text, vector);
 }

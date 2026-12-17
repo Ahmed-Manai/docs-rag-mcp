@@ -40,6 +40,17 @@ public class DocsRagOptionsTests
         Assert.Equal(expected, options.Watch);
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("false", false)]
+    [InlineData("on", true)]
+    public void Vector_cache_is_on_unless_turned_off(string? value, bool expected)
+    {
+        var options = value is null ? Parse() : Parse(("VECTOR_CACHE", value));
+
+        Assert.Equal(expected, options.VectorCache);
+    }
+
     [Fact]
     public void Azure_needs_an_endpoint_and_a_deployment_name()
     {

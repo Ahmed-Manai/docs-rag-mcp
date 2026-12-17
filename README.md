@@ -225,6 +225,7 @@ Settings come from environment variables (or the matching command-line switch, s
 | `DOCSRAG_CHUNK_SIZE` | `1200` | Maximum characters per chunk |
 | `DOCSRAG_CHUNK_OVERLAP` | `200` | Characters repeated between consecutive chunks |
 | `DOCSRAG_SEARCH_MODE` | `hybrid` | `hybrid` combines keyword and vector ranking; `vector` uses vector similarity only |
+| `DOCSRAG_VECTOR_CACHE` | `true` | Keep the embeddings in memory between searches, about 3 KB per chunk with 768-dimension embeddings. Searches are about 10 times faster on large indexes; results are the same. Set to `false` to read them from the index file on every search |
 | `DOCSRAG_WATCH` | `true` | Watch indexed folders and index changes automatically. Set to `false` to index only when `index_folder` is called |
 | `DOCSRAG_RERANK_ENDPOINT` | off | URL of a rerank endpoint, such as `http://localhost:8012/v1/rerank`. Setting it turns on [reranking](#reranking) |
 | `DOCSRAG_RERANK_MODEL` | | Reranking model, for services that serve several, such as `rerank-v3.5` (Cohere) or `jina-reranker-v2-base-multilingual` (Jina) |

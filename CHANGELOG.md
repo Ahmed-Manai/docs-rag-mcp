@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Search keeps the embeddings in memory between searches instead of reading every one from the index file each time. On 100,000 chunks, a search by meaning takes about 30 ms instead of 310 ms; results are the same. The copy is read again when the index changes, also from another server process. It takes about 3 KB per chunk with 768-dimension embeddings; `DOCSRAG_VECTOR_CACHE=false` turns it off (#56)
+- `samples/bench/search-bench.cs` measures search time against index size (#57)
+
 ## 0.17.0 - 2026-12-17
 
 - Jupyter notebooks (`.ipynb`) are indexed: Markdown and code cells in order, with Markdown headings as section names. Cell outputs and raw cells are left out (#49, #51, by @VInthiranathan)
