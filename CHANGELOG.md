@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 - 2026-12-17
 
-- Index EPUB books in reading order, with XHTML headings as section names
-- reStructuredText (`.rst`) and AsciiDoc (`.adoc`) files are split at their headings, like Markdown: AsciiDoc `=`/`==`/`===` headings, and reStructuredText underlined (or overlined) headings, with the level from the order the underline styles first appear. Lines inside AsciiDoc `----` and `....` blocks are not headings (#16)
+- EPUB (`.epub`) books are indexed in reading order, with XHTML headings as section names (#36, #44, by @VInthiranathan)
+- reStructuredText (`.rst`) and AsciiDoc (`.adoc`) files are split at their headings, like Markdown: AsciiDoc `=`/`==`/`===` headings, and reStructuredText underlined (or overlined) headings, with the level from the order the underline styles first appear. Lines inside AsciiDoc `----` and `....` blocks are not headings (#16, #46, by @daocuong11)
+- No new dependency
 
 ## 0.14.1 - 2026-12-17
 
