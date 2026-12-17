@@ -12,8 +12,8 @@ public static partial class DocumentReader
     private static readonly XNamespace Mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
     private static readonly XNamespace Dc = "http://purl.org/dc/elements/1.1/";
 
-    // A .docx file is small, but the XML inside it is compressed: refuse parts that expand to more than this.
-    private const long MaxWordPartBytes = 64 * 1024 * 1024;
+    // Bound the decompressed content read from archived documents.
+    private const long MaxArchivePartBytes = 64 * 1024 * 1024;
 
     private const int TitleLevel = 0;
     private const int NotAHeading = int.MaxValue;
@@ -290,7 +290,7 @@ public static partial class DocumentReader
             return null;
         }
 
-        if (entry.Length > MaxWordPartBytes)
+        if (entry.Length > MaxArchivePartBytes)
         {
             throw new InvalidDataException($"{name} is too large ({entry.Length} bytes once decompressed).");
         }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Index EPUB books in reading order, with XHTML headings as section names
 - reStructuredText (`.rst`) and AsciiDoc (`.adoc`) files are split at their headings, like Markdown: AsciiDoc `=`/`==`/`===` headings, and reStructuredText underlined (or overlined) headings, with the level from the order the underline styles first appear. Lines inside AsciiDoc `----` and `....` blocks are not headings (#16)
 
 ## 0.14.1 - 2026-12-17
