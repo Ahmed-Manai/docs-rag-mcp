@@ -156,6 +156,26 @@ public sealed class ChunkStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Search_after_a_warm_up_still_sees_later_changes()
+    {
+        await _store.ReplaceSourceAsync(Doc("a.md"), "h1", [Chunk(0, "cats", 1, 0, 0)]);
+        await _store.WarmUpAsync();
+
+        await new ChunkStore(_folder.Combine("index.db")).ReplaceSourceAsync(Doc("b.md"), "h2", [Chunk(0, "lions", 1, 0.1f, 0)]);
+
+        Assert.Equal(["cats", "lions"], (await _store.SearchAsync(new float[] { 1, 0, 0 }, topK: 5)).Select(hit => hit.Text));
+    }
+
+    [Fact]
+    public async Task Warm_up_works_on_an_empty_index_and_without_the_cache()
+    {
+        await _store.WarmUpAsync();
+        await new ChunkStore(_folder.Combine("index.db"), cacheVectors: false).WarmUpAsync();
+
+        Assert.Empty(await _store.SearchAsync(new float[] { 1, 0, 0 }, topK: 5));
+    }
+
+    [Fact]
     public async Task Search_returns_the_same_results_with_and_without_the_vector_cache()
     {
         var random = new Random(7);

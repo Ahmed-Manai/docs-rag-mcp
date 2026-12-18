@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using Microsoft.Data.Sqlite;
 
@@ -46,22 +47,22 @@ internal sealed class VectorCache
     {
         await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(cancellationToken);
 
-        long rows;
-        long floats;
-        await using (var size = connection.CreateCommand())
+        int rows;
+
+        // Counting uses the index on source_path and doesn't read the embeddings, which are most of
+        // the file. The array for the vectors is sized from the first one: an index holds vectors
+        // of one model, so all have the same length, and it grows if one is longer.
+        await using (var count = connection.CreateCommand())
         {
-            size.CommandText = "SELECT COUNT(*), COALESCE(SUM(length(embedding) / 4), 0) FROM chunks";
-            await using var reader = await size.ExecuteReaderAsync(cancellationToken);
-            await reader.ReadAsync(cancellationToken);
-            rows = reader.GetInt64(0);
-            floats = reader.GetInt64(1);
+            count.CommandText = "SELECT COUNT(*) FROM chunks";
+            rows = Convert.ToInt32(await count.ExecuteScalarAsync(cancellationToken), CultureInfo.InvariantCulture);
         }
 
         var ids = new long[rows];
         var paths = new string[rows];
         var offsets = new int[rows];
         var lengths = new int[rows];
-        var values = new float[floats];
+        var values = Array.Empty<float>();
 
         // Each file has many chunks: keep one string per path instead of one per chunk.
         var pathNames = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -81,6 +82,11 @@ internal sealed class VectorCache
             }
 
             var vector = MemoryMarshal.Cast<byte, float>(rowsReader.GetFieldValue<byte[]>(2));
+            if (offset + vector.Length > values.Length)
+            {
+                Array.Resize(ref values, Math.Max(offset + vector.Length, row == 0 ? rows * vector.Length : values.Length * 2));
+            }
+
             ids[row] = rowsReader.GetInt64(0);
             paths[row] = shared;
             offsets[row] = offset;

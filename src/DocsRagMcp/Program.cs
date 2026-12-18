@@ -48,6 +48,7 @@ builder.Services.AddSingleton<FolderWatcher>();
 builder.Services.AddSingleton(resources);
 builder.Services.AddSingleton<DocsResources>();
 builder.Services.AddHostedService(services => services.GetRequiredService<FolderWatcher>());
+builder.Services.AddHostedService<VectorCacheWarmUp>();
 
 builder.Services
     .AddMcpServer(server =>

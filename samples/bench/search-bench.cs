@@ -1,20 +1,21 @@
 #:project ../../src/DocsRagMcp/DocsRagMcp.csproj
 
-// Measures how search time grows with the size of the index, to decide whether docs-rag-mcp needs a
-// vector index and what kind. Builds indexes of random unit vectors (search time doesn't depend on
-// what the vectors mean), then times, per size:
+// Measures how search time grows with the size of the index. Builds indexes of random unit vectors
+// (search time doesn't depend on what the vectors mean), then times, per size:
 //
+// - first search:      the first search of a newly started server, which also reads every vector
+//                      into memory (the same happens once after each change to the index)
 // - search:            ChunkStore.SearchAsync as search_docs calls it, by meaning only
 // - hybrid search:     the same with keywords, as search_docs calls it by default
+// - without cache:     search by meaning with DOCSRAG_VECTOR_CACHE=false, which reads every
+//                      embedding from the index file on every search
 // - read only:         reading every embedding from SQLite, without comparing anything
-// - in-memory scan:    cosine similarity over vectors already loaded into one array, plus top 20
-//
-// "read only" against "search" shows how much of a search is reading rows rather than math, and
-// "in-memory scan" is the time a search could take if the vectors stayed in memory between searches.
 //
 //   dotnet run samples/bench/search-bench.cs -- 10000 50000 100000
 //
-// Optional: --dim 768 (nomic-embed-text; text-embedding-3-small is 1536), --queries 20.
+// Optional: --dim 768 (nomic-embed-text; text-embedding-3-small is 1536), --queries 20, and on
+// Linux --cold, which empties the operating system's file cache (with sudo) before the first
+// search, as after a reboot. Without it, the index file was just written and is still cached.
 
 using System.Diagnostics;
 using System.Numerics.Tensors;
@@ -25,12 +26,14 @@ using Microsoft.Data.Sqlite;
 var sizes = new List<int>();
 var dim = 768;
 var queries = 20;
+var cold = false;
 for (var i = 0; i < args.Length; i++)
 {
     switch (args[i])
     {
         case "--dim": dim = int.Parse(args[++i]); break;
         case "--queries": queries = int.Parse(args[++i]); break;
+        case "--cold": cold = true; break;
         default: sizes.Add(int.Parse(args[i])); break;
     }
 }
@@ -71,32 +74,55 @@ static double P95(List<double> values)
     return values[Math.Min(values.Count - 1, (int)Math.Ceiling(values.Count * 0.95) - 1)];
 }
 
+static void DropFileCache()
+{
+    using var process = Process.Start("sudo", ["sh", "-c", "sync; echo 3 > /proc/sys/vm/drop_caches"]);
+    process.WaitForExit();
+    if (process.ExitCode != 0)
+    {
+        throw new InvalidOperationException("--cold needs Linux and sudo, to empty the file cache.");
+    }
+}
+
 Console.WriteLine($"{RuntimeInformation.OSDescription}, {Environment.ProcessorCount} cores, {RuntimeInformation.FrameworkDescription}");
 Console.WriteLine($"{dim} dimensions, {queries} queries per measurement, times in milliseconds (median / p95)");
+Console.WriteLine(cold ? "First search after emptying the file cache" : "First search with the index file still in the file cache");
 Console.WriteLine();
-Console.WriteLine("| Chunks | Index file | Search | Hybrid search | Read only | In-memory scan | Vectors in memory |");
-Console.WriteLine("|---:|---:|---:|---:|---:|---:|---:|");
+Console.WriteLine("| Chunks | Index file | First search | Search | Hybrid search | Without cache | Read only | Vectors in memory |");
+Console.WriteLine("|---:|---:|---:|---:|---:|---:|---:|---:|");
 
 foreach (var size in sizes)
 {
     var database = Path.Combine(Path.GetTempPath(), $"docs-rag-bench-{Guid.NewGuid():N}.db");
     try
     {
-        var store = new ChunkStore(database);
+        var writer = new ChunkStore(database);
         for (var file = 0; file * ChunksPerFile < size; file++)
         {
             var chunks = Enumerable.Range(0, Math.Min(ChunksPerFile, size - (file * ChunksPerFile)))
                 .Select(ordinal => new ChunkToStore(ordinal, $"Section {ordinal}", RandomText(), RandomUnitVector()))
                 .ToList();
-            await store.ReplaceSourceAsync($"/bench/file{file:D6}.md", $"hash{file}", chunks);
+            await writer.ReplaceSourceAsync($"/bench/file{file:D6}.md", $"hash{file}", chunks);
         }
 
         var queryVectors = Enumerable.Range(0, queries).Select(_ => RandomUnitVector()).ToList();
         var queryWords = Enumerable.Range(0, queries).Select(_ => $"{words[random.Next(words.Length)]} {words[random.Next(words.Length)]}").ToList();
 
+        // A store that hasn't searched yet, as in a newly started server.
+        SqliteConnection.ClearAllPools();
+        if (cold)
+        {
+            DropFileCache();
+        }
+
+        var store = new ChunkStore(database);
+        var firstWatch = Stopwatch.StartNew();
+        await store.SearchAsync(queryVectors[0], topK: 5, limit: 20);
+        var first = firstWatch.Elapsed.TotalMilliseconds;
+
         async Task<List<double>> TimeAsync(Func<int, Task> run)
         {
-            await run(0); // warm-up: page cache, JIT, connection pool
+            await run(0); // warm-up: JIT, connection pool
             var times = new List<double>();
             for (var q = 0; q < queries; q++)
             {
@@ -110,6 +136,9 @@ foreach (var size in sizes)
 
         var search = await TimeAsync(q => store.SearchAsync(queryVectors[q], topK: 5, limit: 20));
         var hybrid = await TimeAsync(q => store.SearchAsync(queryVectors[q], topK: 5, keywords: queryWords[q], limit: 20));
+
+        var uncachedStore = new ChunkStore(database, cacheVectors: false);
+        var uncached = await TimeAsync(q => uncachedStore.SearchAsync(queryVectors[q], topK: 5, limit: 20));
 
         var readOnly = await TimeAsync(async _ =>
         {
@@ -127,49 +156,11 @@ foreach (var size in sizes)
             GC.KeepAlive(total);
         });
 
-        // Load every vector once, as an in-memory cache would.
-        var matrix = new float[(long)size * dim];
-        await using (var connection = new SqliteConnection($"Data Source={database};Mode=ReadOnly"))
-        {
-            await connection.OpenAsync();
-            await using var command = connection.CreateCommand();
-            command.CommandText = "SELECT embedding FROM chunks ORDER BY id";
-            await using var reader = await command.ExecuteReaderAsync();
-            var row = 0;
-            while (await reader.ReadAsync())
-            {
-                MemoryMarshal.Cast<byte, float>(reader.GetFieldValue<byte[]>(0)).CopyTo(matrix.AsSpan(row++ * dim, dim));
-            }
-        }
-
-        var scores = new float[size];
-        var inMemory = await TimeAsync(q =>
-        {
-            var query = queryVectors[q];
-            for (var row = 0; row < size; row++)
-            {
-                // The stored vectors are unit length, so the dot product is the cosine similarity.
-                scores[row] = TensorPrimitives.Dot(query, matrix.AsSpan(row * dim, dim));
-            }
-
-            var best = new PriorityQueue<int, float>();
-            for (var row = 0; row < size; row++)
-            {
-                best.Enqueue(row, scores[row]);
-                if (best.Count > 20)
-                {
-                    best.Dequeue();
-                }
-            }
-
-            return Task.CompletedTask;
-        });
-
         var fileMb = new FileInfo(database).Length / 1024.0 / 1024.0;
-        var memoryMb = (double)matrix.Length * sizeof(float) / 1024 / 1024;
+        var memoryMb = (double)size * dim * sizeof(float) / 1024 / 1024;
         Console.WriteLine(
-            $"| {size:N0} | {fileMb:N0} MB | {Median(search):N0} / {P95(search):N0} | {Median(hybrid):N0} / {P95(hybrid):N0} " +
-            $"| {Median(readOnly):N0} / {P95(readOnly):N0} | {Median(inMemory):N1} / {P95(inMemory):N1} | {memoryMb:N0} MB |");
+            $"| {size:N0} | {fileMb:N0} MB | {first:N0} | {Median(search):N0} / {P95(search):N0} | {Median(hybrid):N0} / {P95(hybrid):N0} " +
+            $"| {Median(uncached):N0} / {P95(uncached):N0} | {Median(readOnly):N0} / {P95(readOnly):N0} | {memoryMb:N0} MB |");
     }
     finally
     {
