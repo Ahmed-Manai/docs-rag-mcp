@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Search keeps the embeddings in memory between searches instead of reading every one from the index file each time. On 100,000 chunks, a search by meaning takes about 30 ms instead of 310 ms; results are the same. The copy is read again when the index changes, also from another server process. It takes about 3 KB per chunk with 768-dimension embeddings; `DOCSRAG_VECTOR_CACHE=false` turns it off (#56)
-- `samples/bench/search-bench.cs` measures search time against index size (#57)
+- Search keeps the embeddings in memory between searches instead of reading every one from the index file each time. On 100,000 chunks, a search by meaning takes about 35 ms instead of 245 ms; results are the same. The copy is read again when the index changes, also from another server process. It takes about 3 KB per chunk with 768-dimension embeddings; `DOCSRAG_VECTOR_CACHE=false` turns it off (#56, #58)
+- The server reads the embeddings into memory as it starts, in the background, so the first search doesn't wait for it. Reading them takes about 0.4 s on 100,000 chunks, or 2.4 s when the index file isn't in the operating system's cache, for example after a reboot (#59)
+- `samples/bench/search-bench.cs` measures search time against index size, including the first search after a start (#57, #59)
 
 ## 0.17.0 - 2026-12-17
 

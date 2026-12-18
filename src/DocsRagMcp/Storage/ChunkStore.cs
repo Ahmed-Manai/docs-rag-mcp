@@ -451,6 +451,20 @@ public sealed class ChunkStore
     }
 
     /// <summary>
+    /// Reads the vectors into memory ahead of the first search, when searches keep them there.
+    /// </summary>
+    public async Task WarmUpAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_cacheVectors)
+        {
+            return;
+        }
+
+        await using var connection = await OpenAsync(cancellationToken);
+        await GetVectorCacheAsync(connection, cancellationToken);
+    }
+
+    /// <summary>
     /// Returns the copy of the vectors in memory, reading them again first if the index changed since
     /// they were read, here or in another process.
     /// </summary>
