@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- PowerPoint tables are indexed in slide order, with each row kept on one line (#52).
+
 ## 0.18.0 - 2026-12-18
 
 - Search keeps the embeddings in memory between searches instead of reading every one from the index file each time. On 100,000 chunks, a search by meaning takes about 35 ms instead of 245 ms; results are the same. The copy is read again when the index changes, also from another server process. It takes about 3 KB per chunk with 768-dimension embeddings; `DOCSRAG_VECTOR_CACHE=false` turns it off (#56, #58)
