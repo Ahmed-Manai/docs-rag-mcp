@@ -25,11 +25,14 @@ public static partial class DocumentReader
     private static readonly HashSet<string> AsciiDocExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".adoc" };
 
+    private static readonly HashSet<string> OrgExtensions =
+        new(StringComparer.OrdinalIgnoreCase) { ".org" };
+
     private static readonly HashSet<string> HtmlExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".html", ".htm" };
 
     public static IReadOnlyCollection<string> SupportedExtensions { get; } =
-        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. HtmlExtensions, ".docx", ".odt", ".epub", ".ipynb", ".pptx", ".pdf"];
+        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, ".docx", ".odt", ".epub", ".ipynb", ".pptx", ".pdf"];
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
@@ -94,6 +97,11 @@ public static partial class DocumentReader
             return SplitAsciiDoc(text);
         }
 
+        if (OrgExtensions.Contains(extension))
+        {
+            return SplitOrg(text);
+        }
+
         return MarkdownExtensions.Contains(extension)
             ? SplitMarkdown(text)
             : string.IsNullOrWhiteSpace(text) ? [] : [new DocumentPart(text.Trim(), null)];
@@ -154,6 +162,72 @@ public static partial class DocumentReader
             }
         }
     }
+
+    /// <summary>Splits Org notes at the first three heading levels, outside source and example blocks.</summary>
+    public static IReadOnlyList<DocumentPart> SplitOrg(string org)
+    {
+        var parts = new List<DocumentPart>();
+        var body = new StringBuilder();
+        string? heading = null;
+        string? documentTitle = null;
+        string? endBlock = null;
+        foreach (var line in org.ReplaceLineEndings("\n").Split('\n'))
+        {
+            var trimmed = line.Trim();
+            if (endBlock is not null)
+            {
+                if (trimmed.Equals(endBlock, StringComparison.OrdinalIgnoreCase))
+                {
+                    endBlock = null;
+                    continue;
+                }
+            }
+            else if (OrgBlockStart().Match(trimmed) is { Success: true } block)
+            {
+                endBlock = "#+END_" + block.Groups[1].Value;
+                continue;
+            }
+            else if (OrgKeyword().IsMatch(trimmed))
+            {
+                if (heading is null && trimmed.StartsWith("#+TITLE:", StringComparison.OrdinalIgnoreCase))
+                {
+                    documentTitle = trimmed[8..].Trim();
+                }
+                continue;
+            }
+            else if (OrgHeading().Match(line) is { Success: true } match)
+            {
+                Flush();
+                heading = match.Groups["title"].Value;
+                continue;
+            }
+
+            body.Append(line).Append('\n');
+        }
+
+        Flush();
+        return parts;
+
+        void Flush()
+        {
+            var text = body.ToString().Trim();
+            body.Clear();
+            if (text.Length > 0)
+            {
+                parts.Add(new DocumentPart(heading is null ? text : heading + "\n" + text, heading ?? documentTitle));
+            }
+        }
+    }
+
+    [GeneratedRegex(@"^#\+BEGIN_(SRC|EXAMPLE)(?:\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OrgBlockStart();
+
+    [GeneratedRegex(@"^#\+[\w-]+:")]
+    private static partial Regex OrgKeyword();
+
+    [GeneratedRegex(@"^\*{1,3} +(?:(?:TODO|DONE) +)?(?:\[#[A-Za-z0-9]\] +)?(?<title>\S.*?)" +
+        @"(?:\s+:[\w@#%:]+:)?\s*$")]
+    private static partial Regex OrgHeading();
 
     /// <summary>
     /// Splits AsciiDoc at its headings, the way Markdown files are split. Only the first three

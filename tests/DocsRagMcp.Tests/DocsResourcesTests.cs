@@ -39,19 +39,20 @@ public sealed class DocsResourcesTests : IDisposable
         Assert.Equal("text/plain", html.MimeType);
     }
 
-    [Fact]
-    public async Task Reading_a_markdown_file_returns_it_as_it_is_on_disk()
+    [Theory]
+    [InlineData("setup.md", "---\ntitle: Setup\n---\n# Setup\nInstall the app.\n", "text/markdown")]
+    [InlineData("setup.org", "#+TITLE: Setup\n* Install\nInstall the app.\n", "text/plain")]
+    public async Task Reading_a_text_file_returns_it_as_it_is_on_disk(string name, string content, string mimeType)
     {
-        const string Content = "---\ntitle: Setup\n---\n# Setup\nInstall the app.\n";
-        var guide = _server.Docs.Write("setup.md", Content);
+        var guide = _server.Docs.Write(name, content);
         await _server.Tools.IndexFolderAsync(_server.Docs.Path);
 
         var result = await _server.Resources.ReadAsync(DocsResources.ToUri(guide));
 
         var contents = Assert.IsType<TextResourceContents>(Assert.Single(result.Contents));
         Assert.Equal(DocsResources.ToUri(guide), contents.Uri);
-        Assert.Equal("text/markdown", contents.MimeType);
-        Assert.Equal(Content, contents.Text);
+        Assert.Equal(mimeType, contents.MimeType);
+        Assert.Equal(content, contents.Text);
     }
 
     [Fact]
