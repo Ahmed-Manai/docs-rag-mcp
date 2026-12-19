@@ -23,7 +23,7 @@ public sealed class DocsResources
         new(StringComparer.OrdinalIgnoreCase) { ".md", ".markdown", ".mdx" };
 
     private static readonly HashSet<string> RawTextExtensions =
-        new(StringComparer.OrdinalIgnoreCase) { ".md", ".markdown", ".mdx", ".txt", ".rst", ".adoc" };
+        new(StringComparer.OrdinalIgnoreCase) { ".md", ".markdown", ".mdx", ".txt", ".rst", ".adoc", ".org" };
 
     private readonly ChunkStore _store;
     private readonly PathGuard _pathGuard;
