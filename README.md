@@ -25,7 +25,7 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, Jupyter notebooks,
 - **Cites its sources**: every passage comes with its file path and heading, slide or PDF page
 - **Indexed files are MCP resources**: clients can list them and attach a whole document to the conversation
 - **Reads HTML too**: saved web pages and generated docs sites are split at their headings, without scripts, styles, menus, headers and footers
-- **Reads PowerPoint presentations**: `.pptx` text shapes are indexed in presentation order and cited by slide number and title when available. Speaker notes are excluded.
+- **Reads PowerPoint presentations**: `.pptx` text shapes are indexed in presentation order and cited by slide number and title when available. Speaker notes follow the text of the slide they belong to.
 - **Reads Word documents**: `.docx` files are split at their Title and Heading 1 to 3 paragraphs, in any language version of Word, with lists and tables kept readable
 - **Reads reStructuredText and AsciiDoc**: `.rst` and `.adoc` files are split at their headings, like Markdown
 - **Reads Jupyter notebooks**: Markdown headings name sections, code cells stay with the surrounding text, and cell outputs are skipped
