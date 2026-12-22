@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Org mode notes (`.org`) are indexed by heading, with the document title used for introductory text (#48).
+- PowerPoint tables are indexed in slide order, with each row kept on one line (#52).
 
 ## 0.18.0 - 2026-12-18
 
