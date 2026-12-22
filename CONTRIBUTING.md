@@ -73,6 +73,12 @@ When your pull request is merged, the commit on `main` is yours. The release tha
 | `src/DocsRagMcp/Embeddings/` | Ollama, OpenAI and Azure OpenAI clients |
 | `src/DocsRagMcp/Reranking/` | Optional reranking of the best results through a `/rerank` endpoint |
 
+## After your pull request is merged
+
+Every change that users will notice is credited in the [CHANGELOG](CHANGELOG.md) with your GitHub name, and you're added to the Contributors list in the [README](README.md#contributors) with the next release, which goes out to [NuGet](https://www.nuget.org/packages/DocsRagMcp) and the MCP registry.
+
+If docs-rag-mcp is useful to you, a star on the repository helps other people find it.
+
 ## Reporting security issues
 
 Please don't open a public issue for a security problem. Use [private vulnerability reporting](https://github.com/Ahmed-Manai/docs-rag-mcp/security/advisories/new) instead.
