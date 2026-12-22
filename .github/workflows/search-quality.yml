@@ -6,6 +6,10 @@
 # The minimums are today's results less one question, which absorbs small differences in Ollama's
 # numbers between machines. A change that improves search can raise them; a change that lowers
 # them on purpose should say why in its pull request.
+#
+# The 30 real questions add about 3 minutes, too long for every pull request, so they run once a
+# week and when the workflow is started by hand. That also catches results that move without a
+# change here, such as a new Ollama version.
 name: Search quality
 
 on:
@@ -22,6 +26,8 @@ on:
       - samples/eval/**
       - samples/handbook/**
       - .github/workflows/search-quality.yml
+  schedule:
+    - cron: '0 6 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -73,3 +79,7 @@ jobs:
 
       - name: MCP C# SDK documentation questions
         run: dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json "$RUNNER_TEMP/csharp-sdk" --min hit@1=11 --min hit@3=16 --min recall@20=21 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Real questions about the MCP C# SDK
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-real-questions.json "$RUNNER_TEMP/csharp-sdk" --min hit@1=20 --min hit@3=22 --min recall@20=26 | tee -a "$GITHUB_STEP_SUMMARY"

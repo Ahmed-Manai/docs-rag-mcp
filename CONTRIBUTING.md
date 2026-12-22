@@ -38,7 +38,7 @@ You can also open the repository in GitHub Codespaces and work entirely in the b
 5. If users will notice the change, add a line under a new `## Unreleased` heading in `CHANGELOG.md`.
 6. Open a pull request and fill in the template. CI builds and tests it on Linux, Windows and macOS.
 
-When a pull request changes `src/`, a second check, **Search quality**, runs the search evaluation in `samples/eval` with real embeddings from Ollama. It fails if hybrid search finds the right page for fewer questions than it does on `main`, less one. The tests use a fake embedding model, so this is the check that notices when a change to reading, chunking or ranking makes answers harder to find. The job summary shows the results. To see each question's rank on your machine, start Ollama, run `ollama pull nomic-embed-text`, and then:
+When a pull request changes `src/`, a second check, **Search quality**, runs the search evaluation in `samples/eval` with real embeddings from Ollama. It fails if hybrid search finds the right page for fewer questions than it does on `main`, less one. The tests use a fake embedding model, so this is the check that notices when a change to reading, chunking or ranking makes answers harder to find. The job summary shows the results. The slower set of real questions runs once a week instead, so it won't hold up your pull request. To see each question's rank on your machine, start Ollama, run `ollama pull nomic-embed-text`, and then:
 
 ```bash
 dotnet build

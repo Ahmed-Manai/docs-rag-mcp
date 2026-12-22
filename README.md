@@ -5,6 +5,7 @@
 # docs-rag-mcp
 
 [![CI](https://github.com/Ahmed-Manai/docs-rag-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed-Manai/docs-rag-mcp/actions/workflows/ci.yml)
+[![Search quality](https://github.com/Ahmed-Manai/docs-rag-mcp/actions/workflows/search-quality.yml/badge.svg)](https://github.com/Ahmed-Manai/docs-rag-mcp/actions/workflows/search-quality.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet)
 ![MCP](https://img.shields.io/badge/MCP-server-black)
@@ -373,6 +374,8 @@ git -C /tmp/csharp-sdk checkout 64cfd66b147553d8cf953f9e2a374aae96014968
 dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json /tmp/csharp-sdk --details
 dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-real-questions.json /tmp/csharp-sdk --details
 ```
+
+The [Search quality](.github/workflows/search-quality.yml) workflow runs the handbook and written SDK questions on every pull request that changes the source, and fails if hybrid search gets fewer right than in the tables below, less one. The real questions add about 3 minutes to the check, so they run every Monday and when the workflow is started by hand.
 
 Results with Ollama and `nomic-embed-text`, measured with 0.9.0:
 
