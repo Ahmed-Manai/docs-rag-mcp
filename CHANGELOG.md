@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- OpenDocument Presentation files (`.odp`) are indexed slide by slide, cited as `Slide 3: Title`, with tables read row by row and speaker notes kept with their slide (#75, by @saurabhbhoir456)
+
 ## 0.20.0 - 2026-12-22
 
 - `list_sources` takes an optional `folder`, like `search_docs`, so it can list one part of the index instead of every file (#66, #71, by @saurabhbhoir456)
