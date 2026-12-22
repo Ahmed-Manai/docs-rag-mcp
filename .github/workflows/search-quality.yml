@@ -7,7 +7,7 @@
 # numbers between machines. A change that improves search can raise them; a change that lowers
 # them on purpose should say why in its pull request.
 #
-# The 30 real questions take about 6 minutes, too long for every pull request, so they run once a
+# The 30 real questions add about 3 minutes, too long for every pull request, so they run once a
 # week and when the workflow is started by hand. That also catches results that move without a
 # change here, such as a new Ollama version.
 name: Search quality

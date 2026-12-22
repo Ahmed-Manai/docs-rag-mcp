@@ -375,7 +375,7 @@ dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json /tmp/cs
 dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-real-questions.json /tmp/csharp-sdk --details
 ```
 
-The [Search quality](.github/workflows/search-quality.yml) workflow runs the handbook and written SDK questions on every pull request that changes the source, and fails if hybrid search gets fewer right than in the tables below, less one. The real questions take about 6 minutes, so they run every Monday and when the workflow is started by hand.
+The [Search quality](.github/workflows/search-quality.yml) workflow runs the handbook and written SDK questions on every pull request that changes the source, and fails if hybrid search gets fewer right than in the tables below, less one. The real questions add about 3 minutes to the check, so they run every Monday and when the workflow is started by hand.
 
 Results with Ollama and `nomic-embed-text`, measured with 0.9.0:
 
