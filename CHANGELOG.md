@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- LaTeX files (`.tex`) are split at `\chapter` and `\section` to `\subsubsection`, comments are removed (`\%` stays), and the `\title` names the text before the first heading (#80, by @saurabhbhoir456)
+
 ## 0.20.0 - 2026-12-22
 
 - `list_sources` takes an optional `folder`, like `search_docs`, so it can list one part of the index instead of every file (#66, #71, by @saurabhbhoir456)
