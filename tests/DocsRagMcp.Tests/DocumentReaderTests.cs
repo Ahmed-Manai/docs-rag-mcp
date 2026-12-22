@@ -204,6 +204,38 @@ public class DocumentReaderTests
     }
 
     [Fact]
+    public void Org_headings_name_sections_and_title_names_the_preamble()
+    {
+        var parts = DocumentReader.SplitOrg("""
+            #+title: Travel diary
+            #+AUTHOR: Test
+            Intro.
+            * Travel
+            ** TODO [#A] Book the hotel   :travel:work:
+            *bold* text
+            **** Details
+            *** DONE Check in
+            Arrived.
+            """);
+
+        Assert.Equal(["Travel diary", "Book the hotel", "Check in"], parts.Select(part => part.Location));
+        Assert.Equal("Intro.", parts[0].Text);
+        Assert.Contains("*bold* text\n**** Details", parts[1].Text);
+    }
+
+    [Theory]
+    [InlineData("src csharp", "example", "src")]
+    [InlineData("example", "src", "example")]
+    public void Org_blocks_preserve_heading_and_keyword_lines(string start, string other, string end)
+    {
+        var parts = DocumentReader.SplitOrg(
+            $"* Notes\n#+begin_{start}\n#+end_{other}\n* Literal\n#+TITLE: literal\n#+END_{end}\n** Next\nBody.");
+
+        Assert.Equal(["Notes", "Next"], parts.Select(part => part.Location));
+        Assert.Contains("* Literal\n#+TITLE: literal", parts[0].Text);
+    }
+
+    [Fact]
     public void AsciiDoc_is_split_at_headings()
     {
         var parts = DocumentReader.SplitAsciiDoc("Intro text.\n\n= Install\nRun the installer.\n\n== Windows\nUse winget.\n\n=== Details\nSmall print.\n");
@@ -330,7 +362,8 @@ public class DocumentReaderTests
     [Theory]
     [InlineData("guide.rst", "Intro.\n\nInstall\n=======\n\nRun it.\n", "Install")]
     [InlineData("guide.adoc", "Intro.\n\n= Install\nRun it.\n", "Install")]
-    public void Rst_and_AsciiDoc_files_are_split_at_headings(string fileName, string content, string location)
+    [InlineData("guide.ORG", "Intro.\n\n* Install\nRun it.\n", "Install")]
+    public void Structured_text_files_are_split_at_headings(string fileName, string content, string location)
     {
         using var folder = new TempFolder();
         var path = folder.Write(fileName, content);
