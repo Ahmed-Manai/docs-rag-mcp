@@ -25,7 +25,7 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter 
 - **Cites its sources**: every passage comes with its file path and heading, slide or PDF page
 - **Indexed files are MCP resources**: clients can list them and attach a whole document to the conversation
 - **Reads HTML too**: saved web pages and generated docs sites are split at their headings, without scripts, styles, menus, headers and footers
-- **Reads PowerPoint presentations**: `.pptx` text shapes are indexed in presentation order and cited by slide number and title when available. Speaker notes follow the text of the slide they belong to.
+- **Reads PowerPoint presentations**: `.pptx` text shapes are indexed in presentation order and cited by slide number and title when available. Tables are read row by row, one row per line, and speaker notes follow the text of the slide they belong to.
 - **Reads Word documents**: `.docx` files are split at their Title and Heading 1 to 3 paragraphs, in any language version of Word, with lists and tables kept readable
 - **Reads reStructuredText, AsciiDoc and Org mode**: `.rst`, `.adoc` and `.org` files are split at their headings, like Markdown
 - **Reads Jupyter notebooks**: Markdown headings name sections, code cells stay with the surrounding text, and cell outputs are skipped
@@ -60,7 +60,7 @@ Neither "Spain" nor "month" appears in the document. The search matches on meani
 ```mermaid
 flowchart LR
     A[AI assistant<br/>Claude, Copilot, Cursor] -- MCP over stdio --> B[docs-rag-mcp]
-    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .txt / .html / .docx / .odt / .epub / .pptx / .pdf<br/>split by heading, slide or page<br/>chunk with overlap]
+    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .org / .txt / .html / .docx / .odt / .epub / .pptx / .pdf<br/>split by heading, slide or page<br/>chunk with overlap]
     C --> D[Embedding model<br/>Ollama, OpenAI, Azure OpenAI]
     D --> E[(SQLite<br/>chunks + vectors)]
     B -- search_docs --> D
@@ -465,7 +465,7 @@ Thanks to everyone who has contributed:
 
 - [@daocuong11](https://github.com/daocuong11): the `DOCSRAG_RERANK_TIMEOUT` setting (#20) and reStructuredText and AsciiDoc headings (#46)
 - [@SACHHH05](https://github.com/SACHHH05): the Jina reranking example (#22)
-- [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21), its lists and tables (#38), the EPUB reader (#44) and the Jupyter notebook reader (#51)
+- [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21), its lists and tables (#38), the EPUB reader (#44), the Jupyter notebook reader (#51), the Org mode reader (#62), and PowerPoint tables (#61) and speaker notes (#63)
 - [@Christiansada](https://github.com/Christiansada): the PowerPoint reader (#43)
 
 ## License
