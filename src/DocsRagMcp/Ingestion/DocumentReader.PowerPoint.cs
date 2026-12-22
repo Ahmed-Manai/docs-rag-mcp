@@ -55,6 +55,13 @@ public static partial class DocumentReader
                 }
             }
 
+            var notes = ReadNotes(path).ToList();
+            if (notes.Count > 0)
+            {
+                paragraphs.Add("Notes:");
+                paragraphs.AddRange(notes);
+            }
+
             if (paragraphs.Count > 0)
                 parts.Add(new DocumentPart(string.Join("\n", paragraphs),
                     title == null ? $"Slide {number}" : $"Slide {number}: {title}"));
@@ -83,5 +90,27 @@ public static partial class DocumentReader
 
         static bool IsMerged(XElement cell, string attribute) =>
             (string?)cell.Attribute(attribute) is "1" or "true";
+
+        IEnumerable<string> ReadNotes(string slidePath)
+        {
+            var directory = slidePath[..(slidePath.LastIndexOf('/') + 1)];
+            var slideName = slidePath[directory.Length..];
+            var links = LoadPart(zip, $"{directory}_rels/{slideName}.rels");
+            var link = links?.Root?.Elements(rel + "Relationship").FirstOrDefault(element =>
+                (string?)element.Attribute("TargetMode") != "External"
+                && ((string?)element.Attribute("Type"))?.EndsWith("/notesSlide", StringComparison.Ordinal) == true);
+            var target = (string?)link?.Attribute("Target");
+            var slideUri = new Uri("https://pptx.invalid/" + slidePath);
+            if (string.IsNullOrWhiteSpace(target) || !Uri.TryCreate(slideUri, target, out var notesUri)
+                || notesUri.Scheme != slideUri.Scheme || notesUri.Authority != slideUri.Authority)
+                return [];
+
+            var notes = LoadPart(zip, notesUri.AbsolutePath[1..]);
+            return notes?.Descendants(p + "sp")
+                .Where(shape => shape.Descendants(p + "ph").Any(ph => (string?)ph.Attribute("type") == "body"))
+                .SelectMany(shape => shape.Descendants(a + "p"))
+                .Select(paragraph => string.Concat(paragraph.Descendants(a + "t").Select(t => t.Value)).Trim())
+                .Where(text => text.Length > 0) ?? [];
+        }
     }
 }

@@ -6,7 +6,7 @@ namespace DocsRagMcp.Tests;
 public sealed class PowerPointReaderTests
 {
     [Fact]
-    public void Reads_slides_in_order_with_titles_and_inline_table_rows()
+    public void Reads_slides_in_order_with_titles_table_rows_and_notes()
     {
         using var folder = new TempFolder();
         var path = folder.Combine("deck.PPTX");
@@ -59,14 +59,33 @@ public sealed class PowerPointReaderTests
                 """;
             Add("slides/slide1.xml", Slide("", "Backup"));
             Add("slides/slide2.xml", Slide("<p:ph type=\"ctrTitle\"/>", "Launch", Table));
+            Add("slides/_rels/slide2.xml.rels", """
+                <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship Id="n" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide"
+                      Target="../notesSlides/notesSlide9.xml"/>
+                </Relationships>
+                """);
+            Add("notesSlides/notesSlide9.xml", """
+                <p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+                    xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                  <p:sp><p:nvSpPr><p:nvPr><p:ph type="sldImg"/></p:nvPr></p:nvSpPr>
+                    <p:txBody><a:p><a:r><a:t>Thumbnail</a:t></a:r></a:p></p:txBody></p:sp>
+                  <p:sp><p:nvSpPr><p:nvPr><p:ph type="body"/></p:nvPr></p:nvSpPr><p:txBody>
+                    <a:p><a:r><a:t>Phase </a:t></a:r><a:r><a:t>one</a:t></a:r></a:p>
+                    <a:p/><a:p><a:r><a:t>Phase two</a:t></a:r></a:p>
+                  </p:txBody></p:sp>
+                  <p:sp><p:nvSpPr><p:nvPr><p:ph type="sldNum"/></p:nvPr></p:nvSpPr>
+                    <p:txBody><a:p><a:fld><a:t>99</a:t></a:fld></a:p></p:txBody></p:sp>
+                </p:notes>
+                """);
         }
 
         Assert.True(DocumentReader.IsSupported(path));
         var slides = DocumentReader.Read(path);
         Assert.Equal(2, slides.Count);
         Assert.Equal("Slide 1: Launch plan", slides[0].Location);
-        Assert.Equal("Launch plan\nTier |  | Price\nTeam annual | $20\nDetails", slides[0].Text);
+        Assert.Equal("Launch plan\nTier |  | Price\nTeam annual | $20\nDetails\nNotes:\nPhase one\nPhase two", slides[0].Text);
         Assert.Equal("Slide 2", slides[1].Location);
-        Assert.Contains("Backup plan", slides[1].Text);
+        Assert.Equal("Backup plan\nDetails", slides[1].Text);
     }
 }

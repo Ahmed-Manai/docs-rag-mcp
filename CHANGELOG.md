@@ -4,6 +4,7 @@
 
 - Org mode notes (`.org`) are indexed by heading, with the document title used for introductory text (#48).
 - PowerPoint tables are indexed in slide order, with each row kept on one line (#52).
+- PowerPoint speaker notes are indexed with the slide they describe (#54).
 
 ## 0.18.0 - 2026-12-18
 
