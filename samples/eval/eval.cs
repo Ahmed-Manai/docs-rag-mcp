@@ -31,6 +31,10 @@
 //
 // Uses Ollama by default; set the DOCSRAG_* variables to evaluate another embedding provider.
 // When DOCSRAG_RERANK_ENDPOINT is set, hybrid search is also measured with reranking.
+//
+// --min sets how many questions hybrid search must get right, for example --min hit@3=13. Below
+// that, the evaluation exits with code 2, so CI can catch a change that makes search worse.
+// --min can be repeated, with hit@1, hit@3 or recall@20.
 
 using System.Globalization;
 using System.Text.Json;
@@ -45,8 +49,27 @@ const int Resamples = 10_000;
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: dotnet run samples/eval/eval.cs -- <questions.json> <repository checkout> [--details]");
+    Console.Error.WriteLine("Usage: dotnet run samples/eval/eval.cs -- <questions.json> <repository checkout> [--details] [--min hit@3=13]");
     return 1;
+}
+
+var minimums = new List<(string Metric, int Count)>();
+for (var i = 2; i < args.Length; i++)
+{
+    if (args[i] != "--min")
+    {
+        continue;
+    }
+
+    var parts = i + 1 < args.Length ? args[++i].Split('=') : [];
+    if (parts.Length != 2 || parts[0] is not ("hit@1" or "hit@3" or "recall@20")
+        || !int.TryParse(parts[1], CultureInfo.InvariantCulture, out var count))
+    {
+        Console.Error.WriteLine("--min takes hit@1, hit@3 or recall@20 and a number of questions, for example --min hit@3=13.");
+        return 1;
+    }
+
+    minimums.Add((parts[0], count));
 }
 
 var questionsFile = Path.GetFullPath(args[0]);
@@ -86,6 +109,7 @@ try
     var topScores = new List<string>();
     var topGaps = new List<string>();
     var warnings = new List<string>();
+    var hybridCounts = new Dictionary<string, int>();
     foreach (var (mode, searchMode, rerank) in runs)
     {
         // When reranking fails or times out, the server logs a warning and keeps the normal order,
@@ -143,6 +167,13 @@ try
         }
 
         ranksByMode.Add((mode, ranks));
+        if (mode == "hybrid")
+        {
+            hybridCounts["hit@1"] = hit1;
+            hybridCounts["hit@3"] = hit3;
+            hybridCounts["recall@20"] = recall;
+        }
+
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"| {mode} | {hit1} of {questions.Count} | {hit3} of {questions.Count} | {recall} of {questions.Count} | {reciprocalRanks / questions.Count:0.00} |"));
 
@@ -240,6 +271,15 @@ try
     {
         Console.WriteLine();
         details.ForEach(Console.WriteLine);
+    }
+
+    var below = minimums.Where(minimum => hybridCounts[minimum.Metric] < minimum.Count).ToList();
+    if (below.Count > 0)
+    {
+        Console.WriteLine();
+        below.ForEach(minimum => Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"Below the minimum: hybrid search has {minimum.Metric} {hybridCounts[minimum.Metric]} of {questions.Count}, the minimum is {minimum.Count}.")));
+        return 2;
     }
 
     return 0;

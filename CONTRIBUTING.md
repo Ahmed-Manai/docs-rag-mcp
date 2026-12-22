@@ -38,6 +38,15 @@ You can also open the repository in GitHub Codespaces and work entirely in the b
 5. If users will notice the change, add a line under a new `## Unreleased` heading in `CHANGELOG.md`.
 6. Open a pull request and fill in the template. CI builds and tests it on Linux, Windows and macOS.
 
+When a pull request changes `src/`, a second check, **Search quality**, runs the search evaluation in `samples/eval` with real embeddings from Ollama. It fails if hybrid search finds the right page for fewer questions than it does on `main`, less one. The tests use a fake embedding model, so this is the check that notices when a change to reading, chunking or ranking makes answers harder to find. The job summary shows the results. To see each question's rank on your machine, start Ollama, run `ollama pull nomic-embed-text`, and then:
+
+```bash
+dotnet build
+dotnet run samples/eval/eval.cs -- samples/eval/handbook.json . --details
+```
+
+If your change improves search, you can raise the minimums in `.github/workflows/search-quality.yml`. If it lowers a result on purpose, say why in the pull request.
+
 ## When main moves on
 
 Other pull requests may be merged while yours is open, and a release changes `CHANGELOG.md` and the version, so your branch can end up in conflict with `main`. That's expected and not your fault.
