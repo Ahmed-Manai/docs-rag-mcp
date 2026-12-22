@@ -1,0 +1,75 @@
+# Runs the search evaluation (samples/eval/eval.cs) with real embeddings from Ollama, and fails when
+# hybrid search finds the right page for fewer questions than it does today. The unit tests use a
+# fake embedding model, so they can't tell whether a change to reading, chunking or ranking makes
+# answers harder to find; this can.
+#
+# The minimums are today's results less one question, which absorbs small differences in Ollama's
+# numbers between machines. A change that improves search can raise them; a change that lowers
+# them on purpose should say why in its pull request.
+name: Search quality
+
+on:
+  pull_request:
+    paths:
+      - src/**
+      - samples/eval/**
+      - samples/handbook/**
+      - .github/workflows/search-quality.yml
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - samples/eval/**
+      - samples/handbook/**
+      - .github/workflows/search-quality.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Includes pipefail, so a failed evaluation fails its step although its output goes through tee.
+    shell: bash
+
+env:
+  OLLAMA_VERSION: 0.40.25
+  DOCSRAG_MODEL: nomic-embed-text:v1.5
+  # The documents of the MCP C# SDK at the commit the questions were written for.
+  CSHARP_SDK_COMMIT: 64cfd66b147553d8cf953f9e2a374aae96014968
+
+jobs:
+  evaluate:
+    name: Evaluate search
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Start Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          curl -fs http://localhost:11434 > /dev/null || (ollama serve > "$RUNNER_TEMP/ollama.log" 2>&1 &)
+          for i in $(seq 30); do curl -fs http://localhost:11434 > /dev/null && break; sleep 1; done
+          ollama --version
+          ollama pull "$DOCSRAG_MODEL"
+
+      - name: Get the MCP C# SDK documents
+        run: |
+          git init -q "$RUNNER_TEMP/csharp-sdk"
+          git -C "$RUNNER_TEMP/csharp-sdk" fetch -q --depth 1 https://github.com/modelcontextprotocol/csharp-sdk "$CSHARP_SDK_COMMIT"
+          git -C "$RUNNER_TEMP/csharp-sdk" checkout -q FETCH_HEAD
+
+      - name: Build
+        run: dotnet build
+
+      - name: Handbook questions
+        run: dotnet run samples/eval/eval.cs -- samples/eval/handbook.json . --min hit@1=13 --min hit@3=13 --min recall@20=13 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: MCP C# SDK documentation questions
+        run: dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json "$RUNNER_TEMP/csharp-sdk" --min hit@1=11 --min hit@3=16 --min recall@20=21 | tee -a "$GITHUB_STEP_SUMMARY"
