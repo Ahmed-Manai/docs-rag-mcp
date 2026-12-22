@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0 - 2026-12-22
 
 - `list_sources` takes an optional `folder`, like `search_docs`, so it can list one part of the index instead of every file (#66, #71, by @saurabhbhoir456)
 - Text before an EPUB chapter's first heading is named from the book's table of contents instead of the chapter's `<title>`, which is often just the book's title (#67, #72, by @saurabhbhoir456)
