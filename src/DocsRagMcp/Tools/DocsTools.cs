@@ -125,8 +125,12 @@ public sealed class DocsTools(
     }
 
     [McpServerTool(Name = "list_sources", ReadOnly = true)]
-    [Description("Shows where the index is and which embedding model built it, then lists the files in the index, with their number of chunks and when they were last indexed, and the watched folders.")]
-    public Task<string> ListSourcesAsync(CancellationToken cancellationToken = default) =>
+    [Description("Shows where the index is and which embedding model built it, then lists the files in the index, with their number of chunks and when they were last indexed, and the watched folders. Pass a folder to list only that part of the index.")]
+    public Task<string> ListSourcesAsync(
+        [Description("Optional. Only list this part of the index: an absolute path of a folder or file, a file:// resource URI, " +
+            "or a path relative to an indexed folder, such as \"api/v2\".")]
+        string? folder = null,
+        CancellationToken cancellationToken = default) =>
         RunAsync(async () =>
         {
             var text = new StringBuilder(await DescribeIndexAsync(cancellationToken)).Append("\n\n");
@@ -137,7 +141,19 @@ public sealed class DocsTools(
                 return text.Append("The index is empty. Index a folder with the index_folder tool.").ToString();
             }
 
-            text.Append(CultureInfo.InvariantCulture, $"{sources.Count} indexed files ({sources.Sum(s => s.ChunkCount)} chunks):\n");
+            IReadOnlyList<string>? scope = null;
+            if (!string.IsNullOrWhiteSpace(folder))
+            {
+                scope = await ResolveSearchScopeAsync(folder, cancellationToken);
+                sources = sources.Where(source => scope.Any(path => PathUtils.IsSameOrUnder(source.Path, path))).ToList();
+                if (sources.Count == 0)
+                {
+                    return text.Append($"No indexed files are inside {folder}.").ToString();
+                }
+            }
+
+            var where = scope is null ? "" : $" in {folder}";
+            text.Append(CultureInfo.InvariantCulture, $"{sources.Count} indexed files{where} ({sources.Sum(s => s.ChunkCount)} chunks):\n");
             foreach (var source in sources)
             {
                 var chunks = source.ChunkCount == 0 ? "no text found" : $"{source.ChunkCount} chunks";
