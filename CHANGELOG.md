@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Excel workbooks (`.xlsx`) are indexed one part per visible sheet, each row on one line with its non-empty cells joined by ` | `, and hidden sheets are skipped (#81, by @saurabhbhoir456)
+
 ## 0.20.0 - 2026-12-22
 
 - `list_sources` takes an optional `folder`, like `search_docs`, so it can list one part of the index instead of every file (#66, #71, by @saurabhbhoir456)
