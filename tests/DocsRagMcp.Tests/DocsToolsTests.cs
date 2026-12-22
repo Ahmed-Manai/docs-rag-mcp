@@ -112,6 +112,43 @@ public sealed class DocsToolsTests : IDisposable
         Assert.Contains("index_folder", result);
     }
 
+    [Theory]
+    [InlineData("absolute")]
+    [InlineData("relative")]
+    [InlineData("uri")]
+    public async Task List_sources_can_be_limited_to_part_of_the_index(string form)
+    {
+        _server.Docs.Write("api/v1/auth.md", "# Tokens\nOne hour.");
+        var v2 = _server.Docs.Write("api/v2/auth.md", "# Tokens\nOne day.");
+        _server.Docs.Write("guides/auth.md", "# Tokens\nUntil sign-out.");
+        await _server.Tools.IndexFolderAsync(_server.Docs.Path);
+
+        var folder = form switch
+        {
+            "absolute" => _server.Docs.Combine("api", "v2"),
+            "relative" => "api/v2",
+            _ => DocsResources.ToUri(_server.Docs.Combine("api", "v2")),
+        };
+
+        var result = await _server.Tools.ListSourcesAsync(folder: folder);
+
+        Assert.Contains($"1 indexed files in {folder}", result);
+        Assert.Contains(v2, result);
+        Assert.DoesNotContain("api/v1/auth.md", result);
+        Assert.DoesNotContain("guides", result);
+    }
+
+    [Fact]
+    public async Task List_sources_in_a_folder_with_no_indexed_files_says_so()
+    {
+        _server.Docs.Write("guide.md", "# Setup\nInstall.");
+        await _server.Tools.IndexFolderAsync(_server.Docs.Path);
+
+        var result = await _server.Tools.ListSourcesAsync(folder: "no-such-folder");
+
+        Assert.Contains("No indexed files are inside no-such-folder.", result);
+    }
+
     [Fact]
     public async Task Indexing_outside_the_allowed_paths_returns_a_clear_error()
     {
