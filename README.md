@@ -17,7 +17,7 @@
 
 An [MCP](https://modelcontextprotocol.io) server, written in C#, that lets Claude, GitHub Copilot, Cursor and other AI assistants search **your own documents** with retrieval-augmented generation (RAG).
 
-Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
+Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint, Rich Text Format or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
 
 - **Runs fully local** with [Ollama](https://ollama.com), or uses OpenAI or Azure OpenAI embeddings
 - **One file, no database server**: the index is a single SQLite file
@@ -61,7 +61,7 @@ Neither "Spain" nor "month" appears in the document. The search matches on meani
 ```mermaid
 flowchart LR
     A[AI assistant<br/>Claude, Copilot, Cursor] -- MCP over stdio --> B[docs-rag-mcp]
-    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .org / .txt / .html / .docx / .odt / .epub / .pptx / .pdf<br/>split by heading, slide or page<br/>chunk with overlap]
+    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .org / .txt / .html / .docx / .odt / .epub / .pptx / .pdf / .rtf<br/>split by heading, slide or page<br/>chunk with overlap]
     C --> D[Embedding model<br/>Ollama, OpenAI, Azure OpenAI]
     D --> E[(SQLite<br/>chunks + vectors)]
     B -- search_docs --> D
@@ -179,7 +179,7 @@ It answers from the "Working from another country" section of `remote-work.md`, 
 
 | Tool | What it does |
 |------|--------------|
-| `index_folder` | Indexes the Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint and PDF files in a folder and its subfolders. Unchanged files are skipped and deleted files are removed. Files that couldn't be read, and files with no text to search such as scanned PDFs, are named. The folder is then watched and kept in sync. |
+| `index_folder` | Indexes the Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint, Rich Text Format and PDF files in a folder and its subfolders. Unchanged files are skipped and deleted files are removed. Files that couldn't be read, and files with no text to search such as scanned PDFs, are named. The folder is then watched and kept in sync. |
 | `search_docs` | Returns the passages closest in meaning to a question, with file, section and score. Optional `topK` (1-20) and `folder`, which limits the search to part of the index (see below). |
 | `list_sources` | Shows where the index is, its size and the embedding model that built it, then lists the indexed files with their number of chunks, or "no text found", and when they were indexed, and the watched folders. An optional `folder` limits the list to one part of the index, the same way `search_docs` limits a search. |
 | `remove_from_index` | Removes a file, or every file in a folder, from the index, and stops watching the folder. Files on disk are never touched. |

@@ -32,7 +32,7 @@ public static partial class DocumentReader
         new(StringComparer.OrdinalIgnoreCase) { ".html", ".htm" };
 
     public static IReadOnlyCollection<string> SupportedExtensions { get; } =
-        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, ".docx", ".odt", ".epub", ".ipynb", ".pptx", ".pdf"];
+        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, ".docx", ".odt", ".epub", ".ipynb", ".pptx", ".pdf", ".rtf"];
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
@@ -77,6 +77,11 @@ public static partial class DocumentReader
         {
             using var stream = File.OpenRead(path);
             return ReadNotebook(stream);
+        }
+
+        if (extension.Equals(".rtf", StringComparison.OrdinalIgnoreCase))
+        {
+            return ReadRtf(File.ReadAllText(path));
         }
 
         if (HtmlExtensions.Contains(extension))
