@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- EPUB chapters are named from the book's table of contents when a chapter has no heading and its `<title>` is just the book title (#67, #72)
+- No new dependency
+
 ## 0.19.0 - 2026-12-22
 
 - Org mode notes (`.org`) are indexed by heading, with the document title used for introductory text (#48, #62, by @VInthiranathan)

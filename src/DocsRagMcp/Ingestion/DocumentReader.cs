@@ -500,13 +500,13 @@ public static partial class DocumentReader
     /// left out, and so are the page's own header and footer; a header or footer inside an article
     /// or main element is content and stays. The page title names the text before the first heading.
     /// </summary>
-    public static IReadOnlyList<DocumentPart> SplitHtml(string html) => SplitHtml(new HtmlParser().ParseDocument(html));
+    public static IReadOnlyList<DocumentPart> SplitHtml(string html, string? name = null) => SplitHtml(new HtmlParser().ParseDocument(html), name);
 
-    private static IReadOnlyList<DocumentPart> SplitHtml(IDocument document)
+    private static IReadOnlyList<DocumentPart> SplitHtml(IDocument document, string? name = null)
     {
         var parts = new List<DocumentPart>();
         var current = new StringBuilder();
-        var title = Collapse(document.Title ?? string.Empty);
+        var title = Collapse(name ?? document.Title ?? string.Empty);
         string? heading = title.Length > 0 ? title : null;
 
         if ((document.QuerySelector("main") ?? document.QuerySelector("[role=main]") ?? document.Body) is { } content)
