@@ -48,6 +48,27 @@ public sealed class RtfReaderTests : IDisposable
     }
 
     [Fact]
+    public void Word_punctuation_control_words_and_windows_1252_bytes_are_text()
+    {
+        Assert.Equal("Don’t panic – it’s fine — really. “Quoted” • item",
+            DocumentReader.RtfToText(@"{\rtf1\ansi Don\rquote t panic \endash  it\rquote s fine \emdash  really. \ldblquote Quoted\rdblquote  \bullet  item}"));
+
+        // TextEdit and Word write curly quotes and dashes as \ansicpg1252 bytes.
+        Assert.Equal("Don’t panic – it’s fine.…",
+            DocumentReader.RtfToText(@"{\rtf1\ansicpg1252 Don\'92t panic \'96 it\'92s fine.\'85}"));
+
+        // Another code page keeps the old Latin-1 reading.
+        Assert.Equal("Don\u0092t", DocumentReader.RtfToText(@"{\rtf1\ansicpg1251 Don\'92t}"));
+    }
+
+    [Fact]
+    public void Table_cells_and_pages_keep_their_shape()
+    {
+        Assert.Equal("Tier | Price\nTeam | $20\nFirst page\nSecond",
+            DocumentReader.RtfToText(@"{\rtf1 Tier\cell Price\row Team\cell $20\row First page\page Second}"));
+    }
+
+    [Fact]
     public void An_empty_document_has_no_parts()
     {
         Assert.Empty(DocumentReader.Read(WriteRtf("empty.rtf", @"{\rtf1 }")));

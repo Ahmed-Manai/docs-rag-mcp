@@ -8,8 +8,9 @@ public static partial class DocumentReader
     /// <summary>
     /// Reads Rich Text Format. RTF is plain text with control words: groups decide where text is,
     /// and escapes carry the characters. Only the first version of the format is handled - the
-    /// document's code page is read as Latin-1 for <c>\'hh</c> escapes, and headings and tables are
-    /// left as their text.
+    /// document's code page is read as Windows-1252 by default for <c>\'hh</c> escapes (the
+    /// format's default; other <c>\ansicpgN</c> pages are read as Latin-1), and headings are left
+    /// as their text.
     /// </summary>
     public static IReadOnlyList<DocumentPart> ReadRtf(string rtf)
     {
@@ -88,8 +89,7 @@ public static partial class DocumentReader
                     }
                     else if (byte.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var hexByte))
                     {
-                        // Latin-1 for the first version; other \ansicpgN code pages can wait.
-                        text.Append((char)hexByte);
+                        text.Append(DecodeAnsiByte(hexByte, group.CodePage));
                     }
                 }
 
@@ -178,11 +178,26 @@ public static partial class DocumentReader
 
             switch (word)
             {
-                case "par" or "line":
+                case "par" or "line" or "page" or "sect":
                     text.Append('\n');
                     break;
                 case "tab":
                     text.Append('\t');
+                    break;
+                case "cell":
+                    text.Append(" | ");
+                    break;
+                case "row":
+                    // A row ends the line; the separator after its last cell is noise.
+                    if (text.Length >= 3 && text[text.Length - 3] == ' ' && text[text.Length - 2] == '|' && text[text.Length - 1] == ' ')
+                    {
+                        text.Length -= 3;
+                    }
+
+                    text.Append('\n');
+                    break;
+                case "ansicpg":
+                    group.CodePage = parameter ?? group.CodePage;
                     break;
                 case "uc":
                     group.Uc = parameter ?? 1;
@@ -190,6 +205,13 @@ public static partial class DocumentReader
                 case "u" when parameter is { } code:
                     text.Append((char)(code < 0 ? code + 65536 : code));
                     group.SkipNext = group.Uc;
+                    break;
+                default:
+                    if (RtfPunctuation.TryGetValue(word, out var punctuation))
+                    {
+                        text.Append(punctuation);
+                    }
+
                     break;
             }
         }
@@ -207,14 +229,46 @@ public static partial class DocumentReader
         "themedata", "colorschememapping", "filetbl", "revtbl",
     };
 
+    // Word and WordPad write curly quotes and dashes as control words, not as escapes.
+    private static readonly Dictionary<string, char> RtfPunctuation = new(StringComparer.Ordinal)
+    {
+        ["lquote"] = '\u2018', ["rquote"] = '\u2019',
+        ["ldblquote"] = '\u201C', ["rdblquote"] = '\u201D',
+        ["endash"] = '\u2013', ["emdash"] = '\u2014', ["bullet"] = '\u2022',
+        ["enspace"] = ' ', ["emspace"] = ' ', ["qmspace"] = ' ',
+    };
+
+    /// <summary>
+    /// The character of a <c>\'hh</c> byte. Windows-1252 is RTF's default, and its 0x80-0x9f
+    /// range holds the curly quotes, dashes and ellipsis Word and TextEdit write; other code
+    /// pages are read as Latin-1 for now.
+    /// </summary>
+    private static char DecodeAnsiByte(byte value, int codePage) =>
+        codePage == 1252 ? Windows1252(value) : (char)value;
+
+    private static char Windows1252(byte value) => value switch
+    {
+        0x80 => '\u20AC', 0x82 => '\u201A', 0x83 => '\u0192', 0x84 => '\u201E',
+        0x85 => '\u2026', 0x86 => '\u2020', 0x87 => '\u2021', 0x88 => '\u02C6',
+        0x89 => '\u2030', 0x8A => '\u0160', 0x8B => '\u2039', 0x8C => '\u0152',
+        0x8E => '\u017D', 0x91 => '\u2018', 0x92 => '\u2019', 0x93 => '\u201C',
+        0x94 => '\u201D', 0x95 => '\u2022', 0x96 => '\u2013', 0x97 => '\u2014',
+        0x98 => '\u02DC', 0x99 => '\u2122', 0x9A => '\u0161', 0x9B => '\u203A',
+        0x9C => '\u0153', 0x9E => '\u017E', 0x9F => '\u0178',
+        // The five undefined slots, and every other byte, match Latin-1.
+        _ => (char)value,
+    };
+
     // What a group inherits, and what it can change: the destination it skips, the \uc count,
-    // and how many fallback characters a just-read \uN still has to swallow.
+    // how many fallback characters a just-read \uN still has to swallow, and the code page for
+    // \'hh escapes.
     private sealed class RtfGroup
     {
         public bool Skip { get; set; }
         public int Uc { get; set; } = 1;
         public int SkipNext { get; set; }
+        public int CodePage { get; set; } = 1252;
 
-        public RtfGroup Nested() => new() { Skip = Skip, Uc = Uc, SkipNext = SkipNext };
+        public RtfGroup Nested() => new() { Skip = Skip, Uc = Uc, SkipNext = SkipNext, CodePage = CodePage };
     }
 }
