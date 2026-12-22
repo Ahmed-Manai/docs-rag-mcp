@@ -105,6 +105,36 @@ public sealed class DocsToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task Dry_run_reports_a_new_file_without_embedding_or_indexing_it()
+    {
+        var file = _server.Docs.Write("notes.md", "# Notes\nNothing to see.");
+        var calls = _server.Embeddings.Calls;
+
+        var result = await _server.Tools.IndexFolderAsync(_server.Docs.Path, dryRun: true);
+
+        Assert.Contains("1 would be added, 0 updated, 0 unchanged, 0 removed", result);
+        Assert.Contains(file, result);
+        Assert.Equal(calls, _server.Embeddings.Calls);
+        Assert.Contains("The index is empty", await _server.Tools.ListSourcesAsync());
+    }
+
+    [Fact]
+    public async Task Dry_run_after_indexing_reports_unchanged_files_and_removals()
+    {
+        var kept = _server.Docs.Write("kept.md", "# Kept\nStill here.");
+        var changed = _server.Docs.Write("changed.md", "# Changed\nOld text.");
+        await _server.Tools.IndexFolderAsync(_server.Docs.Path);
+        _server.Docs.Write("changed.md", "# Changed\nNew text.");
+        File.Delete(_server.Docs.Combine("changed.md"));
+
+        var result = await _server.Tools.IndexFolderAsync(_server.Docs.Path, dryRun: true);
+
+        Assert.Contains("0 would be added, 0 updated, 1 unchanged, 1 removed", result);
+        Assert.DoesNotContain(kept, result);
+        Assert.DoesNotContain(changed, result);
+    }
+
+    [Fact]
     public async Task Search_on_an_empty_index_explains_what_to_do()
     {
         var result = await _server.Tools.SearchDocsAsync("anything");

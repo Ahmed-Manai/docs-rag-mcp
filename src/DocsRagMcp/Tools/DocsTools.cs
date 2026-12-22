@@ -27,12 +27,23 @@ public sealed class DocsTools(
     [Description(
         "Indexes the documents in a folder and its subfolders (Markdown, text, HTML, Word, PDF, EPUB and OpenDocument Text files) so they can be searched with search_docs. " +
         "Files that haven't changed since the last run are skipped, and files that were deleted are removed from the index. " +
-        "Unless watching is turned off, the folder is then watched and changes to its files are indexed automatically.")]
+        "Unless watching is turned off, the folder is then watched and changes to its files are indexed automatically. " +
+        "With dryRun, it only reports what indexing would do, without reading, embedding or storing anything, and without watching the folder.")]
     public Task<string> IndexFolderAsync(
         [Description("Absolute path of the folder to index.")] string path,
+        [Description(
+            "Optional. When true, only report what indexing would add, update, leave unchanged or remove, " +
+            "the total size of the files that would be read and up to 50 of them. " +
+            "Nothing is embedded or stored, and the folder is not watched.")]
+        bool dryRun = false,
         CancellationToken cancellationToken = default) =>
         RunAsync(async () =>
         {
+            if (dryRun)
+            {
+                return FormatDryRun(await indexer.DryRunFolderAsync(path, cancellationToken));
+            }
+
             var report = await indexer.IndexFolderAsync(path, cancellationToken);
             watcher.Watch(report.Folder);
 
@@ -255,6 +266,40 @@ public sealed class DocsTools(
 
             return text.ToString();
         });
+
+    public static string FormatDryRun(DryRunReport report)
+    {
+        var text = new StringBuilder(string.Create(CultureInfo.InvariantCulture,
+            $"Dry run for {report.Folder}: {report.Added} would be added, {report.Updated} updated, " +
+            $"{report.Unchanged} unchanged, {report.Removed} removed."));
+        text.Append("\nNothing was read into the index, embedded or stored, and the folder was not watched.");
+
+        var toRead = report.Added + report.Updated;
+        if (toRead > 0)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"\n{toRead} files would be read ({FormatSize(report.BytesToRead)}):");
+            foreach (var file in report.FilesToRead)
+            {
+                text.Append("\n- ").Append(file);
+            }
+
+            if (toRead > report.FilesToRead.Count)
+            {
+                text.Append(CultureInfo.InvariantCulture, $"\n- ... and {toRead - report.FilesToRead.Count} more");
+            }
+        }
+
+        if (report.Failed.Count > 0)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"\n{report.Failed.Count} files could not be read:");
+            foreach (var failure in report.Failed)
+            {
+                text.Append("\n- ").Append(failure);
+            }
+        }
+
+        return text.ToString();
+    }
 
     public static string FormatReport(IndexReport report)
     {

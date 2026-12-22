@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `index_folder` takes an optional `dryRun`, which reports what would be added, updated, left unchanged or removed, the total size of the files that would be read and up to 50 of them, without indexing, embedding or watching anything (#42, by @saurabhbhoir456)
+
 ## 0.20.0 - 2026-12-22
 
 - `list_sources` takes an optional `folder`, like `search_docs`, so it can list one part of the index instead of every file (#66, #71, by @saurabhbhoir456)
