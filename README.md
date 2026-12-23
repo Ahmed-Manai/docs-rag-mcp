@@ -19,6 +19,10 @@ An [MCP](https://modelcontextprotocol.io) server, written in C#, that lets Claud
 
 Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter notebooks, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint, Excel or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
 
+![A terminal runs samples/smoke.cs: index_folder indexes the sample handbook, then search_docs answers "Can I spend a month working from Spain?" with the "Working from another country" section of remote-work.md](assets/demo.gif)
+
+<sub>The two calls an assistant makes, run from a terminal with <code>samples/smoke.cs</code> and Ollama. In Claude, Copilot or Cursor, the assistant makes them for you and answers from the passages.</sub>
+
 - **Runs fully local** with [Ollama](https://ollama.com), or uses OpenAI or Azure OpenAI embeddings
 - **One file, no database server**: the index is a single SQLite file
 - **Incremental**: re-indexing only embeds files that changed, and drops files you deleted
