@@ -569,7 +569,21 @@ public static partial class DocumentReader
                         Walk(element, preformatted);
                         current.Append('\n');
                         break;
-                    case "tr" or "dt" or "dd":
+                    case "tr":
+                        // One row per line, cells joined like the Word, OpenDocument, PowerPoint and Excel
+                        // readers write them. A cell's paragraphs stay on its row.
+                        var cells = element.Children
+                            .Where(cell => cell.LocalName is "td" or "th" && !IsSkipped(cell))
+                            .Select(HtmlCellText)
+                            .ToList();
+                        if (cells.Any(cell => cell.Length > 0))
+                        {
+                            StartLine();
+                            current.Append(string.Join(" | ", cells)).Append('\n');
+                        }
+
+                        break;
+                    case "dt" or "dd":
                         StartLine();
                         Walk(element, preformatted);
                         current.Append('\n');
@@ -619,6 +633,33 @@ public static partial class DocumentReader
             if (text.Length > 0 && text != heading)
             {
                 parts.Add(new DocumentPart(text, heading));
+            }
+        }
+    }
+
+    // A table cell's text on one line: paragraphs and other blocks inside it are separated by a space,
+    // and hidden elements are left out, as in the rest of the page.
+    private static string HtmlCellText(IElement cell)
+    {
+        var text = new StringBuilder();
+        Append(cell);
+        return Collapse(text.ToString());
+
+        void Append(INode node)
+        {
+            foreach (var child in node.ChildNodes)
+            {
+                if (child is IText textNode)
+                {
+                    text.Append(textNode.Data);
+                }
+                else if (child is IElement element && !IsSkipped(element))
+                {
+                    var separate = element.LocalName is "br" or "li" or "tr" or "td" or "th" || BlockElements.Contains(element.LocalName);
+                    if (separate) text.Append(' ');
+                    Append(element);
+                    if (separate) text.Append(' ');
+                }
             }
         }
     }
