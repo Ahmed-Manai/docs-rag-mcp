@@ -36,7 +36,7 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter 
 - **Reads Jupyter notebooks**: Markdown headings name sections, code cells stay with the surrounding text, and cell outputs are skipped
 - **Reads EPUB books**: XHTML chapters follow the book’s reading order and are split at headings, and text before a chapter's first heading is named from the book's table of contents (EPUB 3 or EPUB 2)
 - **Reads OpenDocument Text documents**: `.odt` files are split at outline levels 1 to 3, with lists and tables kept readable
-- **Reads Excel workbooks**: `.xlsx` files are indexed one part per visible sheet, cited as `Sheet: name`; hidden sheets are skipped and each row is one line, with its non-empty cells joined by ` | `
+- **Reads Excel workbooks**: `.xlsx` files are indexed one part per visible sheet, cited as `Sheet: name`; hidden sheets are skipped and each row is one line, with its non-empty cells joined by ` | `. A long sheet is split between rows, and each passage starts with the column names when the first row is a header
 - **Ignores front matter**: YAML front matter from Jekyll, Hugo, Docusaurus or Obsidian is left out of the index, and its `title` names the text before the first heading
 - **Hybrid search**: ranks by meaning and by keywords, so exact terms such as API names and error codes are found too
 - **Optional reranking**: a cross-encoder model, run locally with llama.cpp or as a service such as Cohere or Jina, can reorder the best passages

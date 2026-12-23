@@ -9,6 +9,8 @@ public static partial class DocumentReader
     /// Reads an Excel workbook as one part per visible sheet, cited as "Sheet: name".
     /// Each row is one line, with its non-empty cells joined by " | ". Hidden and
     /// very hidden sheets are left out. Numbers and dates keep the value Excel stored.
+    /// When the first row looks like column names (no numbers in it, numbers in the rows
+    /// below), it is repeated in every chunk of the sheet.
     /// </summary>
     public static IReadOnlyList<DocumentPart> ReadExcel(Stream stream)
     {
@@ -43,20 +45,32 @@ public static partial class DocumentReader
                 ?? throw new InvalidDataException($"Missing sheet {name}.");
 
             var lines = new List<string>();
+            var numbers = new List<bool>();
             foreach (var row in data.Descendants(s + "row"))
             {
                 var cells = row.Elements(s + "c")
                     .Select(cell => CellText(cell).Trim())
                     .Where(text => text.Length > 0)
                     .ToList();
-                if (cells.Count > 0) lines.Add(string.Join(" | ", cells));
+                if (cells.Count == 0) continue;
+                lines.Add(string.Join(" | ", cells));
+                numbers.Add(cells.Any(IsNumber));
             }
 
             if (lines.Count > 0)
-                parts.Add(new DocumentPart(string.Join("\n", lines), $"Sheet: {name}"));
+                parts.Add(new DocumentPart(string.Join("\n", lines), $"Sheet: {name}", LooksLikeHeader(numbers) ? lines[0] : null));
         }
 
         return parts;
+
+        // Column names have no numbers, and the rows below them usually do. A sheet of text
+        // only, such as a glossary, may have no header row at all, so its first row isn't
+        // repeated: it would be an entry, not column names.
+        static bool LooksLikeHeader(List<bool> rowHasNumber) =>
+            rowHasNumber.Count > 1 && !rowHasNumber[0] && rowHasNumber.Skip(1).Any(hasNumber => hasNumber);
+
+        static bool IsNumber(string text) =>
+            double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _);
 
         // One <si> is either one <t> or several runs <r><t>..</t></r> to join.
         // Phonetic hints (<rPh>) are not part of the cell's text.

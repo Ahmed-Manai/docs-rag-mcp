@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A long Excel sheet is split between rows, and every passage starts with the sheet's column names when its first row looks like a header (no numbers in it, numbers in the rows below). A row far down a price list used to reach the embedding model and the assistant without saying what its numbers were (#94)
+- No new dependency
+
 ## 0.21.0 - 2026-12-23
 
 - Excel workbooks (`.xlsx`) are indexed one part per visible sheet, each row on one line with its non-empty cells joined by ` | `, and hidden sheets are skipped (#81, #83, by @saurabhbhoir456)

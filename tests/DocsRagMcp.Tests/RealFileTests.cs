@@ -66,7 +66,7 @@ public sealed class RealFileTests
     public void A_calc_workbook_has_one_part_per_visible_sheet()
     {
         Assert.Equal([
-            new DocumentPart("Tier | Seats | Price per seat\nTeam | 5 | 20\nEnterprise | Contact sales", "Sheet: Prices"),
+            new DocumentPart("Tier | Seats | Price per seat\nTeam | 5 | 20\nEnterprise | Contact sales", "Sheet: Prices", "Tier | Seats | Price per seat"),
             new DocumentPart("SSO | Single sign-on\nSeat | One named user", "Sheet: Glossary"),
         ], DocumentReader.Read(Fixture("price-list.xlsx")));
     }

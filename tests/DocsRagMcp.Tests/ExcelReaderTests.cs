@@ -125,4 +125,20 @@ public sealed class ExcelReaderTests
         using (var zip = ZipFile.Open(path + ".none", ZipArchiveMode.Create)) { }
         Assert.Throws<InvalidDataException>(() => DocumentReader.ReadExcel(File.OpenRead(path + ".none")));
     }
+
+    [Fact]
+    public void First_row_is_the_header_when_it_has_no_numbers_and_the_rows_below_do()
+    {
+        using var folder = new TempFolder();
+        var prices = folder.Combine("prices.xlsx");
+        Workbook.Write(prices, "Prices", [["Plan", "Region", "Price per seat"], ["Team", "Europe", "20"], ["Team", "Brazil", "18"]]);
+        var glossary = folder.Combine("glossary.xlsx");
+        Workbook.Write(glossary, "Glossary", [["SSO", "Single sign-on"], ["Seat", "One named user"]]);
+        var years = folder.Combine("years.xlsx");
+        Workbook.Write(years, "Years", [["2025", "Launch"], ["2026", "Growth"]]);
+
+        Assert.Equal("Plan | Region | Price per seat", Assert.Single(DocumentReader.Read(prices)).RepeatedHeader);
+        Assert.Null(Assert.Single(DocumentReader.Read(glossary)).RepeatedHeader);
+        Assert.Null(Assert.Single(DocumentReader.Read(years)).RepeatedHeader);
+    }
 }
