@@ -8,7 +8,13 @@ using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 namespace DocsRagMcp.Ingestion;
 
 /// <summary>A piece of a document, with a readable location such as a Markdown heading or a PDF page.</summary>
-public sealed record DocumentPart(string Text, string? Location);
+/// <param name="Text">The part's text.</param>
+/// <param name="Location">Where the part is in its file, such as a heading, slide or sheet.</param>
+/// <param name="RepeatedHeader">
+/// For a table read one row per line, its first line (the column names). It is repeated at
+/// the top of every chunk of the part, so rows far down a sheet keep their meaning.
+/// </param>
+public sealed record DocumentPart(string Text, string? Location, string? RepeatedHeader = null);
 
 /// <summary>Turns supported documents into text parts that keep track of where they came from.</summary>
 public static partial class DocumentReader
