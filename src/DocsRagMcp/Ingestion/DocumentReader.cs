@@ -37,8 +37,14 @@ public static partial class DocumentReader
     private static readonly HashSet<string> HtmlExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".html", ".htm" };
 
+    private static readonly HashSet<string> WebVttExtensions =
+        new(StringComparer.OrdinalIgnoreCase) { ".vtt" };
+
+    private static readonly HashSet<string> SrtExtensions =
+        new(StringComparer.OrdinalIgnoreCase) { ".srt" };
+
     public static IReadOnlyCollection<string> SupportedExtensions { get; } =
-        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, ".docx", ".odt", ".epub", ".ipynb", ".pptx", ".xlsx", ".pdf"];
+        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, .. WebVttExtensions, .. SrtExtensions, ".docx", ".odt", ".epub", ".ipynb", ".pptx", ".xlsx", ".pdf"];
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
@@ -112,6 +118,16 @@ public static partial class DocumentReader
         if (OrgExtensions.Contains(extension))
         {
             return SplitOrg(text);
+        }
+
+        if (WebVttExtensions.Contains(extension))
+        {
+            return SplitWebVtt(text);
+        }
+
+        if (SrtExtensions.Contains(extension))
+        {
+            return SplitSrt(text);
         }
 
         return MarkdownExtensions.Contains(extension)
