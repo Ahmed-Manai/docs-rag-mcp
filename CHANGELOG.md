@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.0 - 2026-12-23
 
 - A long Excel sheet is split between rows, and every passage starts with the sheet's column names when its first row looks like a header (no numbers in it, numbers in the rows below). A row far down a price list used to reach the embedding model and the assistant without saying what its numbers were. Workbooks already indexed keep their old passages until the file changes; to split one the new way now, remove it with `remove_from_index` and index its folder again (#94)
 - No new dependency
