@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CSV and TSV tables are indexed one row per line, with cells joined by ` | `.
+
 ## 0.21.0 - 2026-12-23
 
 - Excel workbooks (`.xlsx`) are indexed one part per visible sheet, each row on one line with its non-empty cells joined by ` | `, and hidden sheets are skipped (#81, #83, by @saurabhbhoir456)

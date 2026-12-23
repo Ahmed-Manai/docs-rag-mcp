@@ -25,7 +25,7 @@ public sealed class DocsTools(
 
     [McpServerTool(Name = "index_folder", Idempotent = true)]
     [Description(
-        "Indexes the documents in a folder and its subfolders (Markdown, reStructuredText, AsciiDoc, Org mode, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint, Excel, Jupyter notebook and PDF files) so they can be searched with search_docs. " +
+        "Indexes the documents in a folder and its subfolders (Markdown, reStructuredText, AsciiDoc, Org mode, text, HTML, Word, OpenDocument Text, EPUB, PowerPoint, Excel, CSV, TSV, Jupyter notebook and PDF files) so they can be searched with search_docs. " +
         "Files that haven't changed since the last run are skipped, and files that were deleted are removed from the index. " +
         "Unless watching is turned off, the folder is then watched and changes to its files are indexed automatically.")]
     public Task<string> IndexFolderAsync(

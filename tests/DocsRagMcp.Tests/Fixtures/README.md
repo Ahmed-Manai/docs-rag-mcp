@@ -8,6 +8,7 @@ The other reader tests build small documents by hand, so they check what their a
 | `travel-policy.docx`, `.odt`, `.pdf`, `.epub` | LibreOffice Writer, from `travel-policy.html` |
 | `launch-plan.pptx` | LibreOffice Impress, from a deck made with python-pptx |
 | `price-list.xlsx` | LibreOffice Calc, from a workbook made with openpyxl, with a hidden sheet |
+| `contacts.csv` | Python standard library CSV writer, with a quoted multiline field and a trailing empty cell |
 
 To make them again (the tests compare text, so a newer LibreOffice may need the expected text updated):
 

@@ -32,7 +32,7 @@ public static partial class DocumentReader
         new(StringComparer.OrdinalIgnoreCase) { ".html", ".htm" };
 
     public static IReadOnlyCollection<string> SupportedExtensions { get; } =
-        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, ".docx", ".odt", ".epub", ".ipynb", ".pptx", ".xlsx", ".pdf"];
+        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, ".docx", ".odt", ".epub", ".ipynb", ".pptx", ".xlsx", ".csv", ".tsv", ".pdf"];
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
@@ -93,6 +93,16 @@ public static partial class DocumentReader
         }
 
         var text = File.ReadAllText(path);
+        if (extension.Equals(".tsv", StringComparison.OrdinalIgnoreCase))
+        {
+            return SplitCsv(text, '\t');
+        }
+
+        if (extension.Equals(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            return SplitCsv(text, DetectCsvSeparator(text));
+        }
+
         if (RestructuredTextExtensions.Contains(extension))
         {
             return SplitRestructuredText(text);
