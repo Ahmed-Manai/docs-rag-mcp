@@ -471,7 +471,7 @@ Thanks to everyone who has contributed:
 - [@SACHHH05](https://github.com/SACHHH05): the Jina reranking example (#22)
 - [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21), its lists and tables (#38), the EPUB reader (#44), the Jupyter notebook reader (#51), the Org mode reader (#62), and PowerPoint tables (#61) and speaker notes (#63)
 - [@Christiansada](https://github.com/Christiansada): the PowerPoint reader (#43)
-- [@saurabhbhoir456](https://github.com/saurabhbhoir456): `list_sources` by folder (#71) and EPUB chapter names from the table of contents (#72)
+- [@saurabhbhoir456](https://github.com/saurabhbhoir456): `list_sources` by folder (#71), EPUB chapter names from the table of contents (#72) and the Excel reader (#83)
 - [@AnkitPorwal04](https://github.com/AnkitPorwal04): EPUB chapter names from the EPUB 2 table of contents (#77)
 
 ## License
