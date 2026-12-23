@@ -3,9 +3,9 @@
 ## 0.21.0 - 2026-12-23
 
 - Excel workbooks (`.xlsx`) are indexed one part per visible sheet, each row on one line with its non-empty cells joined by ` | `, and hidden sheets are skipped (#81, #83, by @saurabhbhoir456)
-- HTML and EPUB tables are read one row per line, with cells joined by ` | ` like the Word, OpenDocument, PowerPoint and Excel readers do. A paragraph inside a cell, which LibreOffice and most editors write, no longer puts the cell on a line of its own
+- HTML and EPUB tables are read one row per line, with cells joined by ` | ` like the Word, OpenDocument, PowerPoint and Excel readers do. A paragraph inside a cell, which LibreOffice and most editors write, no longer puts the cell on a line of its own (#89)
 - The `index_folder` tool description lists every format it reads. It named 7 of them, and assistants read it to decide what the tool can index
-- Tests read real files written by LibreOffice Writer, Impress and Calc, in `tests/DocsRagMcp.Tests/Fixtures`
+- Tests read real files written by LibreOffice Writer, Impress and Calc, in `tests/DocsRagMcp.Tests/Fixtures` (#89)
 - No new dependency
 
 ## 0.20.0 - 2026-12-22
