@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- HTML and EPUB tables are read one row per line, with cells joined by ` | ` like the Word, OpenDocument, PowerPoint and Excel readers do. A paragraph inside a cell, which LibreOffice and most editors write, no longer puts the cell on a line of its own
+- Tests read real files written by LibreOffice Writer, Impress and Calc, in `tests/DocsRagMcp.Tests/Fixtures`
 - Excel workbooks (`.xlsx`) are indexed one part per visible sheet, each row on one line with its non-empty cells joined by ` | `, and hidden sheets are skipped (#81, #83, by @saurabhbhoir456)
 - No new dependency
 

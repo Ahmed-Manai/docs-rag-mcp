@@ -25,7 +25,7 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter 
 - **Stays in sync**: indexed folders are watched, so new, edited and deleted files are picked up on their own, even changes made while the server was stopped
 - **Cites its sources**: every passage comes with its file path and heading, slide or PDF page
 - **Indexed files are MCP resources**: clients can list them and attach a whole document to the conversation
-- **Reads HTML too**: saved web pages and generated docs sites are split at their headings, without scripts, styles, menus, headers and footers
+- **Reads HTML too**: saved web pages and generated docs sites are split at their headings, without scripts, styles, menus, headers and footers, and tables are read one row per line
 - **Reads PowerPoint presentations**: `.pptx` text shapes are indexed in presentation order and cited by slide number and title when available. Tables are read row by row, one row per line, and speaker notes follow the text of the slide they belong to.
 - **Reads Word documents**: `.docx` files are split at their Title and Heading 1 to 3 paragraphs, in any language version of Word, with lists and tables kept readable
 - **Reads reStructuredText, AsciiDoc and Org mode**: `.rst`, `.adoc` and `.org` files are split at their headings, like Markdown
