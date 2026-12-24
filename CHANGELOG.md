@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- CSV and TSV files are indexed one record per line, with cells joined by ` | `. CSV files separated by semicolons or tabs are recognized, and quoted cells can hold separators and line breaks. Like an Excel sheet, a long table starts every passage with its column names when its first row looks like a header (#91, #96, by @Rewaskc02-lang)
+- WebVTT (`.vtt`) and SubRip (`.srt`) transcripts and subtitles are indexed as what was said: `<v Name>` speaker tags become `Name: `, consecutive cues from the same speaker are joined into one line, and timings, cue numbers, notes and styles are left out (#92, #97, by @Anilduz)
+
 ## 0.22.0 - 2026-12-23
 
 - A long Excel sheet is split between rows, and every passage starts with the sheet's column names when its first row looks like a header (no numbers in it, numbers in the rows below). A row far down a price list used to reach the embedding model and the assistant without saying what its numbers were. Workbooks already indexed keep their old passages until the file changes; to split one the new way now, remove it with `remove_from_index` and index its folder again (#94)
