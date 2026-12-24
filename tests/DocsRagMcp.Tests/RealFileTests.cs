@@ -12,6 +12,15 @@ public sealed class RealFileTests
 
     private static string Fixture(string name) => Path.Combine(AppContext.BaseDirectory, "Fixtures", name);
 
+    [Fact]
+    public void A_csv_export_keeps_one_line_per_record()
+    {
+        var part = Assert.Single(DocumentReader.Read(Fixture("contacts.csv")));
+        Assert.Equal(new DocumentPart(
+            "City | Address | Notes\nParis | 12 rue de la Paix, 75002 | Badge at reception Ask for \"Hélène\"\nTunis | Les Berges du Lac",
+            null), part);
+    }
+
     // The same document, as Writer saves it in three formats, reads the same way in each.
     [Theory]
     [InlineData("travel-policy.html")]
