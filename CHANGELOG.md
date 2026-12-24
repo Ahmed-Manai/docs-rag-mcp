@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.23.0 - 2026-12-24
 
 - CSV and TSV files are indexed one record per line, with cells joined by ` | `. CSV files separated by semicolons or tabs are recognized, and quoted cells can hold separators and line breaks. Like an Excel sheet, a long table starts every passage with its column names when its first row looks like a header (#91, #96, by @Rewaskc02-lang)
 - WebVTT (`.vtt`) and SubRip (`.srt`) transcripts and subtitles are indexed as what was said: `<v Name>` speaker tags become `Name: `, consecutive cues from the same speaker are joined into one line, and timings, cue numbers, notes and styles are left out (#92, #97, by @Anilduz)
+- No new dependency: CSV uses the parser that comes with .NET
 
 ## 0.22.0 - 2026-12-23
 
