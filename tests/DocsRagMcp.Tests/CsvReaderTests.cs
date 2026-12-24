@@ -52,4 +52,14 @@ public sealed class CsvReaderTests
     {
         Assert.Empty(DocumentReader.SplitCsv("", ','));
     }
+
+    [Theory]
+    [InlineData("Plan,Region,Price per seat\nTeam,Europe,20\nTeam,Brazil,18", ',', "Plan | Region | Price per seat")]
+    [InlineData("Plan;Region;Price per seat\nTeam;Europe;20,5\nTeam;Brazil;18,0", ';', "Plan | Region | Price per seat")]
+    [InlineData("Term,Meaning\nSSO,Single sign-on\nSeat,One named user", ',', null)]
+    [InlineData("2025,Launch\n2026,Growth", ',', null)]
+    public void First_record_is_the_header_when_it_has_no_numbers_and_the_records_below_do(string csv, char separator, string? header)
+    {
+        Assert.Equal(header, Assert.Single(DocumentReader.SplitCsv(csv, separator)).RepeatedHeader);
+    }
 }

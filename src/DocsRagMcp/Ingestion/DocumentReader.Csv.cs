@@ -4,7 +4,10 @@ namespace DocsRagMcp.Ingestion;
 
 public static partial class DocumentReader
 {
-    /// <summary>Reads a delimited table as one document part, with one record per line.</summary>
+    /// <summary>
+    /// Reads a delimited table as one document part, with one record per line. When the first
+    /// record looks like column names, it is repeated at the top of every chunk.
+    /// </summary>
     public static IReadOnlyList<DocumentPart> SplitCsv(string text, char separator)
     {
         using var reader = new StringReader(text);
@@ -13,18 +16,23 @@ public static partial class DocumentReader
         parser.HasFieldsEnclosedInQuotes = true;
 
         var rows = new List<string>();
+        var numbers = new List<bool>();
         while (parser.ReadFields() is { } fields)
         {
-            var row = string.Join(" | ", fields
+            var cells = fields
                 .Select(static field => field.ReplaceLineEndings(" ").Trim())
-                .Where(static field => field.Length > 0));
-            if (row.Length > 0)
+                .Where(static field => field.Length > 0)
+                .ToList();
+            if (cells.Count > 0)
             {
-                rows.Add(row);
+                rows.Add(string.Join(" | ", cells));
+                numbers.Add(cells.Any(IsNumber));
             }
         }
 
-        return rows.Count == 0 ? [] : [new DocumentPart(string.Join('\n', rows), null)];
+        return rows.Count == 0
+            ? []
+            : [new DocumentPart(string.Join('\n', rows), null, LooksLikeHeader(numbers) ? rows[0] : null)];
     }
 
     private static char DetectCsvSeparator(string text)

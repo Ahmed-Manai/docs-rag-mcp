@@ -16,7 +16,7 @@ public static partial class DocumentReader
 
     /// <summary>
     /// Reads a SubRip (<c>.srt</c>) subtitle file as one part with no location, dropping cue
-    /// numbers and time ranges and stripping inline markup tags.
+    /// numbers and time ranges and stripping inline markup tags and override blocks such as <c>{\an8}</c>.
     /// </summary>
     public static IReadOnlyList<DocumentPart> SplitSrt(string text) =>
         SplitTranscript(text, isWebVtt: false);
@@ -34,6 +34,14 @@ public static partial class DocumentReader
         {
             if (i < rawLines.Length && !string.IsNullOrWhiteSpace(rawLines[i]))
             {
+                // youtube-dl and some subtitle editors leave out the blank line between cues,
+                // so a second time range starts the next cue.
+                if (CueTiming().IsMatch(rawLines[i].Trim()) && block.Exists(line => CueTiming().IsMatch(line.Trim())))
+                {
+                    ProcessBlock(block, isWebVtt, output, ref lastSpeaker);
+                    block.Clear();
+                }
+
                 block.Add(rawLines[i]);
                 continue;
             }
@@ -128,7 +136,7 @@ public static partial class DocumentReader
 
     private static string CleanTranscriptText(string raw)
     {
-        var stripped = InlineCueTag().Replace(raw, string.Empty);
+        var stripped = SubtitleOverrideTag().Replace(InlineCueTag().Replace(raw, string.Empty), string.Empty);
         var decoded = WebUtility.HtmlDecode(stripped).Replace('\u00A0', ' ');
         return Collapse(decoded);
     }
@@ -141,4 +149,8 @@ public static partial class DocumentReader
 
     [GeneratedRegex(@"<(?:/?[a-zA-Z][^>]*|\d{1,2}:\d{1,2}(?::\d{1,2})?[.,]\d{1,3})>")]
     private static partial Regex InlineCueTag();
+
+    // SubRip files converted from ASS/SSA keep override blocks such as {\an8} or {\i1}.
+    [GeneratedRegex(@"\{\\[^}]*\}")]
+    private static partial Regex SubtitleOverrideTag();
 }

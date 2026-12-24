@@ -130,4 +130,36 @@ public class TranscriptReaderTests
         Assert.Empty(DocumentReader.SplitWebVtt("WEBVTT\n\nNOTE empty file\n"));
         Assert.Empty(DocumentReader.SplitSrt("   \r\n  "));
     }
+
+    [Fact]
+    public void A_time_range_starts_a_new_cue_even_without_a_blank_line_before_it()
+    {
+        const string vtt = """
+            WEBVTT
+
+            00:04:46.470 --> 00:05:04.080 align:start position:0%
+            yeah
+            <c.colorCCCCCC>what</c>
+            00:05:04.080 --> 00:05:05.069 align:start position:0%
+            this<00:05:04.199><c> will</c><c.colorE5E5E5><00:05:04.379><c> happen</c></c>
+            """;
+
+        Assert.Equal("yeah what\nthis will happen", Assert.Single(DocumentReader.SplitWebVtt(vtt)).Text);
+    }
+
+    [Fact]
+    public void Srt_override_blocks_are_dropped()
+    {
+        const string srt = """
+            1
+            00:00:01,000 --> 00:00:03,000
+            {\an8}-Où on se gare ?
+
+            2
+            00:00:03,500 --> 00:00:05,000
+            {\i1}Là-bas{\i0}, 2 < 3 {not a tag}.
+            """;
+
+        Assert.Equal("-Où on se gare ?\nLà-bas, 2 < 3 {not a tag}.", Assert.Single(DocumentReader.SplitSrt(srt)).Text);
+    }
 }

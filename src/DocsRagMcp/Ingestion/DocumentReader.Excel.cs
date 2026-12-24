@@ -63,15 +63,6 @@ public static partial class DocumentReader
 
         return parts;
 
-        // Column names have no numbers, and the rows below them usually do. A sheet of text
-        // only, such as a glossary, may have no header row at all, so its first row isn't
-        // repeated: it would be an entry, not column names.
-        static bool LooksLikeHeader(List<bool> rowHasNumber) =>
-            rowHasNumber.Count > 1 && !rowHasNumber[0] && rowHasNumber.Skip(1).Any(hasNumber => hasNumber);
-
-        static bool IsNumber(string text) =>
-            double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _);
-
         // One <si> is either one <t> or several runs <r><t>..</t></r> to join.
         // Phonetic hints (<rPh>) are not part of the cell's text.
         static string SharedText(XElement si) => string.Concat(si.Elements()
@@ -96,4 +87,15 @@ public static partial class DocumentReader
                 : value;
         }
     }
+
+    // Column names have no numbers, and the rows below them usually do. A table of text
+    // only, such as a glossary, may have no header row at all, so its first row isn't
+    // repeated: it would be an entry, not column names.
+    private static bool LooksLikeHeader(List<bool> rowHasNumber) =>
+        rowHasNumber.Count > 1 && !rowHasNumber[0] && rowHasNumber.Skip(1).Any(hasNumber => hasNumber);
+
+    // A decimal comma counts too: CSV files separated by semicolons write prices as 20,5.
+    private static bool IsNumber(string text) =>
+        double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)
+        || double.TryParse(text.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _);
 }
