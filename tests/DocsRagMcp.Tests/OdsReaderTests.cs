@@ -125,14 +125,55 @@ public sealed class OdsReaderTests : IDisposable
     public void Ods_extensions_are_supported(string name) =>
         Assert.True(DocumentReader.IsSupported(name));
 
-    private string WriteOds(string name, string body, string prefix = "")
+    [Fact]
+    public void Formatted_numbers_dates_and_percentages_make_the_first_row_a_header()
+    {
+        var path = WriteOds("prices.ods", """
+            <table:table table:name="Prices">
+              <table:table-row>
+                <table:table-cell office:value-type="string"><text:p>Plan</text:p></table:table-cell>
+                <table:table-cell office:value-type="string"><text:p>Price</text:p></table:table-cell>
+                <table:table-cell office:value-type="string"><text:p>Valid from</text:p></table:table-cell>
+              </table:table-row>
+              <table:table-row>
+                <table:table-cell office:value-type="string"><text:p>Team</text:p></table:table-cell>
+                <table:table-cell office:value-type="currency" office:value="10.5"><text:p>10.50 €</text:p></table:table-cell>
+                <table:table-cell office:value-type="date" office:date-value="2026-01-01"><text:p>01/01/26</text:p></table:table-cell>
+              </table:table-row>
+            </table:table>
+            """);
+
+        Assert.Equal("Plan | Price | Valid from", Assert.Single(DocumentReader.Read(path)).RepeatedHeader);
+    }
+
+    [Fact]
+    public void Hidden_sheets_are_skipped()
+    {
+        var path = WriteOds("hidden.ods", """
+            <table:table table:name="Prices" table:style-name="ta1">
+              <table:table-row><table:table-cell office:value-type="string"><text:p>Team</text:p></table:table-cell></table:table-row>
+            </table:table>
+            <table:table table:name="Internal" table:style-name="ta2">
+              <table:table-row><table:table-cell office:value-type="string"><text:p>Do not share</text:p></table:table-cell></table:table-row>
+            </table:table>
+            """, styles: """
+            <office:automatic-styles>
+              <style:style style:name="ta1" style:family="table"><style:table-properties table:display="true"/></style:style>
+              <style:style style:name="ta2" style:family="table"><style:table-properties table:display="false"/></style:style>
+            </office:automatic-styles>
+            """);
+
+        Assert.Equal("Sheet: Prices", Assert.Single(DocumentReader.Read(path)).Location);
+    }
+
+    private string WriteOds(string name, string body, string prefix = "", string styles = "")
     {
         var path = _folder.Combine(name);
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         using var writer = new StreamWriter(zip.CreateEntry("content.xml").Open());
         writer.Write($"""
-            {prefix}<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0">
-              <office:body><office:spreadsheet>{body}</office:spreadsheet></office:body>
+            {prefix}<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">
+              {styles}<office:body><office:spreadsheet>{body}</office:spreadsheet></office:body>
             </office:document-content>
             """);
         return path;

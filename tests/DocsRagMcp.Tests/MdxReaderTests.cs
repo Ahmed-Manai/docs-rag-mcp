@@ -137,4 +137,66 @@ public sealed class MdxReaderTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public void A_heading_id_comment_is_left_out_of_the_heading()
+    {
+        var part = Assert.Single(DocumentReader.SplitMdx("## Deploy {/* #deploy */}\n\nRun the deploy command."));
+
+        Assert.Equal("Deploy", part.Location);
+        Assert.Equal("## Deploy\n\nRun the deploy command.", part.Text);
+    }
+
+    [Fact]
+    public void An_mdx_code_block_fence_is_read_as_mdx()
+    {
+        const string mdx = """
+            # Install
+
+            ```mdx-code-block
+            import Tabs from '@theme/Tabs';
+
+            <Tabs>
+            <TabItem value="npm" label="npm">
+            ```
+
+            Run npm install.
+
+            ```mdx-code-block
+            </TabItem>
+            </Tabs>
+            ```
+
+            ```bash
+            npm install
+            ```
+            """;
+
+        var text = Assert.Single(DocumentReader.SplitMdx(mdx)).Text;
+
+        Assert.DoesNotContain("mdx-code-block", text);
+        Assert.DoesNotContain("import Tabs", text);
+        Assert.DoesNotContain("<Tab", text);
+        Assert.Contains("npm\n", text);
+        Assert.Contains("Run npm install.", text);
+        Assert.Contains("```bash\nnpm install\n```", text.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void An_mdx_code_block_shown_inside_a_longer_fence_is_kept()
+    {
+        const string mdx = """
+            # Example
+
+            `````text
+            ````mdx-code-block
+            import Tabs from '@theme/Tabs';
+            ````
+            `````
+            """;
+
+        var text = Assert.Single(DocumentReader.SplitMdx(mdx)).Text;
+
+        Assert.Contains("````mdx-code-block\nimport Tabs from '@theme/Tabs';", text.ReplaceLineEndings("\n"));
+    }
 }

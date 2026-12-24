@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- YouTube automatic captions are indexed without their repeated rolling lines, so each sentence appears once instead of two or three times (#99, by @sultanofficial717)
-- MDX files leave out standalone imports, exports, component tags and comments outside fenced code blocks, retaining component labels and titles. Markdown files are unchanged (#101)
+- OpenDocument spreadsheets (`.ods`) are indexed one part per visible sheet, like Excel workbooks: each row is one line with its non-empty cells joined by ` | `, Calc's padding of empty cells and rows to the sheet's edge is skipped, and a long sheet starts every passage with its column names when its first row looks like a header. Formatted numbers such as `10.50 €`, `15%` and dates count as numbers for that check, and hidden sheets are skipped (#87, #104, by @Anilduz)
+- MDX files (`.mdx`) leave out `import` and `export` lines, component tags on a line of their own and `{/* */}` comments outside code blocks, and keep tab labels and titles as text. Docusaurus heading ids (`## Deploy {/* #deploy */}`) are left out of section names, and `mdx-code-block` fences are read as MDX. Markdown files are unchanged (#101, #103, by @AnkitPorwal04)
+- YouTube's automatic captions are indexed without their rolling repeated lines, so each sentence appears once instead of two or three times (#99, #102, by @sultanofficial717)
 
 ## 0.23.0 - 2026-12-24
 

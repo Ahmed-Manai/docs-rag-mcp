@@ -22,6 +22,7 @@ public static partial class DocumentReader
         }
 
         string? fence = null;
+        string? mdxBlock = null;
         foreach (var line in lines.AsSpan(start))
         {
             var trimmed = line.TrimStart();
@@ -33,9 +34,25 @@ public static partial class DocumentReader
                     fence = null;
                 }
             }
+            else if (mdxBlock is not null
+                && trimmed.StartsWith(mdxBlock, StringComparison.Ordinal)
+                && trimmed.TrimEnd().AsSpan().Trim(mdxBlock[0]).IsEmpty)
+            {
+                mdxBlock = null;
+                continue;
+            }
             else if (trimmed.StartsWith("```", StringComparison.Ordinal) || trimmed.StartsWith("~~~", StringComparison.Ordinal))
             {
                 var length = trimmed.Length - trimmed.AsSpan().TrimStart(trimmed[0]).Length;
+
+                // Docusaurus wraps MDX in an mdx-code-block fence so translation tools leave it
+                // alone. Its content is rendered, not shown as code, so it is read as MDX.
+                if (mdxBlock is null && trimmed[length..].Trim() == "mdx-code-block")
+                {
+                    mdxBlock = trimmed[..length];
+                    continue;
+                }
+
                 fence = trimmed[..length];
             }
             else if (MdxModuleDeclaration().IsMatch(trimmed) || IsMdxComment(trimmed.TrimEnd()))
@@ -55,7 +72,8 @@ public static partial class DocumentReader
                 continue;
             }
 
-            clean.Append(line).Append('\n');
+            // Docusaurus gives headings their id as a comment: ## Deploy {/* #deploy */}
+            clean.Append(trimmed.StartsWith('#') ? InlineMdxComment().Replace(line, string.Empty) : line).Append('\n');
         }
 
         return SplitMarkdown(clean.ToString());
@@ -65,6 +83,9 @@ public static partial class DocumentReader
         line.StartsWith("{/*", StringComparison.Ordinal)
         && line.EndsWith("*/}", StringComparison.Ordinal)
         && line.IndexOf("*/}", StringComparison.Ordinal) == line.Length - 3;
+
+    [GeneratedRegex(@"\s*\{/\*.*?\*/\}")]
+    private static partial Regex InlineMdxComment();
 
     [GeneratedRegex("""^(?:import|export)(?:\s|$|[{'"*])""")]
     private static partial Regex MdxModuleDeclaration();
