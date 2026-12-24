@@ -162,4 +162,14 @@ public class TranscriptReaderTests
 
         Assert.Equal("-Où on se gare ?\nLà-bas, 2 < 3 {not a tag}.", Assert.Single(DocumentReader.SplitSrt(srt)).Text);
     }
+
+    [Fact]
+    public void A_line_of_spaces_right_after_the_time_range_does_not_end_the_cue()
+    {
+        const string vtt = "WEBVTT\nKind: captions\nLanguage: en\n\n"
+            + "00:00:00.000 --> 00:00:02.330 align:start position:0%\n \nwelcome<00:00:00.480><c> to</c><00:00:00.840><c> the</c><00:00:01.200><c> course</c>\n\n"
+            + "00:00:02.340 --> 00:00:05.000 align:start position:0%\n \ntoday<00:00:02.900><c> we</c><00:00:03.100><c> look</c>\n";
+
+        Assert.Equal("welcome to the course\ntoday we look", Assert.Single(DocumentReader.SplitWebVtt(vtt)).Text);
+    }
 }

@@ -32,7 +32,11 @@ public static partial class DocumentReader
         var block = new List<string>();
         for (var i = 0; i <= rawLines.Length; i++)
         {
-            if (i < rawLines.Length && !string.IsNullOrWhiteSpace(rawLines[i]))
+            // YouTube's captions put a line of spaces right after the time range: it is part of
+            // the cue, not the blank line that ends it.
+            if (i < rawLines.Length
+                && (!string.IsNullOrWhiteSpace(rawLines[i])
+                    || (rawLines[i].Length > 0 && block.Count > 0 && CueTiming().IsMatch(block[^1].Trim()))))
             {
                 // youtube-dl and some subtitle editors leave out the blank line between cues,
                 // so a second time range starts the next cue.
