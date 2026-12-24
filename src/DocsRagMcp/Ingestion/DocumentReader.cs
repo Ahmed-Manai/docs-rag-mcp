@@ -140,6 +140,11 @@ public static partial class DocumentReader
             return SplitSrt(text);
         }
 
+        if (extension.Equals(".mdx", StringComparison.OrdinalIgnoreCase))
+        {
+            return SplitMdx(text);
+        }
+
         return MarkdownExtensions.Contains(extension)
             ? SplitMarkdown(text)
             : string.IsNullOrWhiteSpace(text) ? [] : [new DocumentPart(text.Trim(), null)];

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - YouTube automatic captions are indexed without their repeated rolling lines, so each sentence appears once instead of two or three times (#99, by @sultanofficial717)
+- MDX files leave out standalone imports, exports, component tags and comments outside fenced code blocks, retaining component labels and titles. Markdown files are unchanged (#101)
 
 ## 0.23.0 - 2026-12-24
 
