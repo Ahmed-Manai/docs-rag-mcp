@@ -172,4 +172,103 @@ public class TranscriptReaderTests
 
         Assert.Equal("welcome to the course\ntoday we look", Assert.Single(DocumentReader.SplitWebVtt(vtt)).Text);
     }
+
+    [Fact]
+    public void Youtube_automatic_captions_read_each_sentence_once()
+    {
+        var vtt = "WEBVTT\nKind: captions\nLanguage: en\n\n"
+            + "00:00:00.000 --> 00:00:02.330 align:start position:0%\n \n"
+            + "welcome<00:00:00.480><c> to</c><00:00:00.840><c> the</c><00:00:01.200><c> course</c>\n\n"
+            + "00:00:02.330 --> 00:00:02.340 align:start position:0%\nwelcome to the course\n \n\n"
+            + "00:00:02.340 --> 00:00:05.000 align:start position:0%\nwelcome to the course\n"
+            + "today<00:00:02.900><c> we</c><00:00:03.100><c> look</c>"
+            + "<00:00:03.400><c> at</c><00:00:03.700><c> indexes</c>\n";
+
+        Assert.Equal(
+            "welcome to the course\ntoday we look at indexes",
+            Assert.Single(DocumentReader.SplitWebVtt(vtt)).Text);
+    }
+
+    [Fact]
+    public void WebVtt_kind_and_language_header_lines_do_not_show_up()
+    {
+        const string vtt = """
+            WEBVTT
+            Kind: captions
+            Language: en
+
+            00:00:00.000 --> 00:00:02.000
+            Welcome to the course.
+            """;
+
+        var part = Assert.Single(DocumentReader.SplitWebVtt(vtt));
+
+        Assert.Equal("Welcome to the course.", part.Text);
+        Assert.DoesNotContain("Kind:", part.Text);
+        Assert.DoesNotContain("Language:", part.Text);
+    }
+
+    [Fact]
+    public void Normal_subtitles_whose_cues_do_not_repeat_read_as_before()
+    {
+        const string vtt = """
+            WEBVTT
+
+            00:00:01.000 --> 00:00:04.000
+            First line of the cue
+            continues on the second line.
+
+            00:00:05.000 --> 00:00:08.000
+            A different cue follows.
+
+            00:00:09.000 --> 00:00:12.000
+            And a third one ends the file.
+            """;
+
+        Assert.Equal(
+            "First line of the cue continues on the second line.\nA different cue follows.\nAnd a third one ends the file.",
+            Assert.Single(DocumentReader.SplitWebVtt(vtt)).Text);
+    }
+
+    [Fact]
+    public void A_caption_line_that_returns_after_another_line_is_kept()
+    {
+        const string vtt = """
+            WEBVTT
+
+            00:00:01.000 --> 00:00:02.000
+            Welcome back.
+
+            00:00:03.000 --> 00:00:04.000
+            Today we look at indexes.
+
+            00:00:05.000 --> 00:00:06.000
+            Welcome back.
+            """;
+
+        Assert.Equal(
+            "Welcome back.\nToday we look at indexes.\nWelcome back.",
+            Assert.Single(DocumentReader.SplitWebVtt(vtt)).Text);
+    }
+
+    [Fact]
+    public void Two_teams_cues_from_the_same_speaker_are_still_joined_into_one_line()
+    {
+        const string vtt = """
+            WEBVTT
+
+            0:0:0.0 --> 0:0:2.000
+            <v Amira Ben Salah>Yes.</v>
+
+            0:0:2.000 --> 0:0:4.000
+            <v Amira Ben Salah>Yes.</v>
+
+            0:0:4.000 --> 0:0:6.000
+            <v Tom Weber>Agreed.</v>
+            """;
+
+        Assert.Equal(
+            "Amira Ben Salah: Yes. Yes.\nTom Weber: Agreed.",
+            Assert.Single(DocumentReader.SplitWebVtt(vtt)).Text);
+    }
 }

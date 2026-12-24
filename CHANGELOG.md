@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- YouTube automatic captions are indexed without their repeated rolling lines, so each sentence appears once instead of two or three times (#99, by @sultanofficial717)
+
 ## 0.23.0 - 2026-12-24
 
 - CSV and TSV files are indexed one record per line, with cells joined by ` | `. CSV files separated by semicolons or tabs are recognized, and quoted cells can hold separators and line breaks. Like an Excel sheet, a long table starts every passage with its column names when its first row looks like a header (#91, #96, by @Rewaskc02-lang)
