@@ -9,7 +9,8 @@ public static partial class DocumentReader
     /// Reads a WebVTT transcript or subtitle file as one part with no location. Drops the
     /// <c>WEBVTT</c> header, cue numbers or names, time ranges, and <c>NOTE</c>/<c>STYLE</c>/<c>REGION</c>
     /// blocks. Voice tags (<c>&lt;v Name&gt;</c>) become <c>Name: </c>, other tags are stripped,
-    /// and consecutive cues from the same speaker are joined into one line.
+    /// consecutive cues from the same speaker are joined into one line, and a caption line that
+    /// repeats the line just before it (YouTube's rolling automatic captions) is kept only once.
     /// </summary>
     public static IReadOnlyList<DocumentPart> SplitWebVtt(string text) =>
         SplitTranscript(text, isWebVtt: true);
@@ -28,6 +29,7 @@ public static partial class DocumentReader
 
         var output = new List<string>();
         string? lastSpeaker = null;
+        string? lastCaptionLine = null;
 
         var block = new List<string>();
         for (var i = 0; i <= rawLines.Length; i++)
@@ -42,7 +44,7 @@ public static partial class DocumentReader
                 // so a second time range starts the next cue.
                 if (CueTiming().IsMatch(rawLines[i].Trim()) && block.Exists(line => CueTiming().IsMatch(line.Trim())))
                 {
-                    ProcessBlock(block, isWebVtt, output, ref lastSpeaker);
+                    ProcessBlock(block, isWebVtt, output, ref lastSpeaker, ref lastCaptionLine);
                     block.Clear();
                 }
 
@@ -52,7 +54,7 @@ public static partial class DocumentReader
 
             if (block.Count > 0)
             {
-                ProcessBlock(block, isWebVtt, output, ref lastSpeaker);
+                ProcessBlock(block, isWebVtt, output, ref lastSpeaker, ref lastCaptionLine);
                 block.Clear();
             }
         }
@@ -60,7 +62,7 @@ public static partial class DocumentReader
         return output.Count == 0 ? [] : [new DocumentPart(string.Join('\n', output), null)];
     }
 
-    private static void ProcessBlock(List<string> block, bool isWebVtt, List<string> output, ref string? lastSpeaker)
+    private static void ProcessBlock(List<string> block, bool isWebVtt, List<string> output, ref string? lastSpeaker, ref string? lastCaptionLine)
     {
         if (isWebVtt && IsSkippedWebVttBlock(block[0].TrimStart()))
         {
@@ -99,9 +101,11 @@ public static partial class DocumentReader
 
         var rawCue = string.Join(' ', cueLines);
         string? speaker = null;
+        var hasVoiceTag = false;
 
         if (isWebVtt && VoiceTag().Match(rawCue) is { Success: true } voice)
         {
+            hasVoiceTag = true;
             speaker = CleanTranscriptText(voice.Groups["speaker"].Value);
             if (speaker.Length == 0)
             {
@@ -111,10 +115,42 @@ public static partial class DocumentReader
             rawCue = rawCue.Remove(voice.Index, voice.Length);
         }
 
-        var cueText = CleanTranscriptText(rawCue);
-        if (cueText.Length == 0)
+        string cueText;
+        if (hasVoiceTag)
         {
-            return;
+            // Teams transcripts do not repeat lines, so voice cues are read exactly as before,
+            // including the joining of consecutive cues from the same speaker below.
+            cueText = CleanTranscriptText(rawCue);
+            if (cueText.Length == 0)
+            {
+                return;
+            }
+        }
+        else
+        {
+            // YouTube's automatic captions scroll two lines at a time, so each cue repeats the
+            // line before it. Compare cleaned lines one by one, before joining the cue, and
+            // keep a line only when it differs from the last line added to the output.
+            var keptLines = new List<string>(cueLines.Count);
+            foreach (var cueLine in cueLines)
+            {
+                var cleaned = CleanTranscriptText(cueLine);
+                if (cleaned.Length == 0
+                    || string.Equals(cleaned, lastCaptionLine, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                keptLines.Add(cleaned);
+                lastCaptionLine = cleaned;
+            }
+
+            if (keptLines.Count == 0)
+            {
+                return;
+            }
+
+            cueText = string.Join(' ', keptLines);
         }
 
         if (speaker is not null && string.Equals(speaker, lastSpeaker, StringComparison.Ordinal))
@@ -125,6 +161,13 @@ public static partial class DocumentReader
         {
             output.Add(speaker is null ? cueText : $"{speaker}: {cueText}");
             lastSpeaker = speaker;
+        }
+
+        if (hasVoiceTag)
+        {
+            // The voice cue itself is never skipped, but its text is now the last line added,
+            // so a plain cue after it is compared with it rather than with an earlier line.
+            lastCaptionLine = cueText;
         }
     }
 
