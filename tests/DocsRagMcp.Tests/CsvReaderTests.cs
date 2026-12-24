@@ -21,7 +21,7 @@ public sealed class CsvReaderTests
             City | Address | Notes
             Paris | 12 rue de la Paix, 75002 | Badge at reception Ask for "Hélène"
             Tunis | Les Berges du Lac
-            """;
+            """.ReplaceLineEndings("\n");
 
         Assert.Equal(new DocumentPart(expected, null), Assert.Single(DocumentReader.SplitCsv(csv, separator)));
     }
