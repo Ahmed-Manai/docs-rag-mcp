@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- MDX files leave out standalone imports, exports, component tags and comments outside fenced code blocks, retaining component labels and titles. Markdown files are unchanged (#101)
+
 ## 0.23.0 - 2026-12-24
 
 - CSV and TSV files are indexed one record per line, with cells joined by ` | `. CSV files separated by semicolons or tabs are recognized, and quoted cells can hold separators and line breaks. Like an Excel sheet, a long table starts every passage with its column names when its first row looks like a header (#91, #96, by @Rewaskc02-lang)
