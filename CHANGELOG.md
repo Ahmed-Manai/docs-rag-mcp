@@ -4,6 +4,32 @@
 
 - OpenDocument Presentation files (`.odp`) are indexed slide by slide, cited as `Slide 3: Title`, with tables read row by row and speaker notes kept with their slide (#75, by @saurabhbhoir456)
 
+## 0.24.0 - 2026-12-24
+
+- OpenDocument spreadsheets (`.ods`) are indexed one part per visible sheet, like Excel workbooks: each row is one line with its non-empty cells joined by ` | `, Calc's padding of empty cells and rows to the sheet's edge is skipped, and a long sheet starts every passage with its column names when its first row looks like a header. Formatted numbers such as `10.50 €`, `15%` and dates count as numbers for that check, and hidden sheets are skipped (#87, #104, by @Anilduz)
+- MDX files (`.mdx`) leave out `import` and `export` lines, component tags on a line of their own and `{/* */}` comments outside code blocks, and keep tab labels and titles as text. Docusaurus heading ids (`## Deploy {/* #deploy */}`) are left out of section names, and `mdx-code-block` fences are read as MDX. Markdown files are unchanged (#101, #103, by @AnkitPorwal04)
+- YouTube's automatic captions are indexed without their rolling repeated lines, so each sentence appears once instead of two or three times (#99, #102, by @sultanofficial717)
+- No new dependency
+
+## 0.23.0 - 2026-12-24
+
+- CSV and TSV files are indexed one record per line, with cells joined by ` | `. CSV files separated by semicolons or tabs are recognized, and quoted cells can hold separators and line breaks. Like an Excel sheet, a long table starts every passage with its column names when its first row looks like a header (#91, #96, by @Rewaskc02-lang)
+- WebVTT (`.vtt`) and SubRip (`.srt`) transcripts and subtitles are indexed as what was said: `<v Name>` speaker tags become `Name: `, consecutive cues from the same speaker are joined into one line, and timings, cue numbers, notes and styles are left out (#92, #97, by @Anilduz)
+- No new dependency: CSV uses the parser that comes with .NET
+
+## 0.22.0 - 2026-12-23
+
+- A long Excel sheet is split between rows, and every passage starts with the sheet's column names when its first row looks like a header (no numbers in it, numbers in the rows below). A row far down a price list used to reach the embedding model and the assistant without saying what its numbers were. Workbooks already indexed keep their old passages until the file changes; to split one the new way now, remove it with `remove_from_index` and index its folder again (#94)
+- No new dependency
+
+## 0.21.0 - 2026-12-23
+
+- Excel workbooks (`.xlsx`) are indexed one part per visible sheet, each row on one line with its non-empty cells joined by ` | `, and hidden sheets are skipped (#81, #83, by @saurabhbhoir456)
+- HTML and EPUB tables are read one row per line, with cells joined by ` | ` like the Word, OpenDocument, PowerPoint and Excel readers do. A paragraph inside a cell, which LibreOffice and most editors write, no longer puts the cell on a line of its own (#89)
+- The `index_folder` tool description lists every format it reads. It named 7 of them, and assistants read it to decide what the tool can index
+- Tests read real files written by LibreOffice Writer, Impress and Calc, in `tests/DocsRagMcp.Tests/Fixtures` (#89)
+- No new dependency
+
 ## 0.20.0 - 2026-12-22
 
 - `list_sources` takes an optional `folder`, like `search_docs`, so it can list one part of the index instead of every file (#66, #71, by @saurabhbhoir456)
