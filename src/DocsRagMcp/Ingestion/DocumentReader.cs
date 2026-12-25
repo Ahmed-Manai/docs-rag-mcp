@@ -3,8 +3,10 @@ using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 using UglyToad.PdfPig.Outline;
+using UglyToad.PdfPig.Outline.Destinations;
 
 namespace DocsRagMcp.Ingestion;
 
@@ -55,8 +57,9 @@ public static partial class DocumentReader
     /// </summary>
     private static readonly Dictionary<string, int> ReaderVersions = new(StringComparer.OrdinalIgnoreCase)
     {
-        // 0.25.0 names PDF pages after their section, from the bookmarks.
-        [".pdf"] = 2,
+        // 0.25.0 names PDF pages after their section, from the bookmarks. 0.27.0 names a page
+        // that starts with a new section after that section instead of the one before.
+        [".pdf"] = 3,
     };
 
     /// <summary>The version of the reader for this file's format, 1 unless it changed since.</summary>
@@ -1000,6 +1003,27 @@ public static partial class DocumentReader
         }
     }
 
+    /// <summary>
+    /// Whether the bookmark points to the top of its page, with no text above it, so the page
+    /// starts with that section instead of continuing the one before. Only bookmarks that point to
+    /// a height on the page can tell. A running header above the heading counts as text, so such
+    /// a page keeps the section carried forward.
+    /// </summary>
+    private static bool StartsPage(DocumentBookmarkNode bookmark, Page page)
+    {
+        var destination = bookmark.Destination;
+        if (destination.Type is not (ExplicitDestinationType.XyzCoordinates
+                or ExplicitDestinationType.FitHorizontally
+                or ExplicitDestinationType.FitBoundingBoxHorizontally
+                or ExplicitDestinationType.FitRectangle)
+            || destination.Coordinates.Top is not { } top)
+        {
+            return false;
+        }
+
+        return !page.GetWords().Any(word => word.BoundingBox.Bottom > top);
+    }
+
     /// <summary>The text with line breaks and runs of spaces turned into single spaces.</summary>
     private static string OneLine(string text) =>
         string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
@@ -1014,16 +1038,18 @@ public static partial class DocumentReader
 
         foreach (var page in document.GetPages())
         {
-            // Carry the last section from an earlier page forward. Only if there is no earlier
-            // section do we choose the first bookmark on this page (there may be several).
+            // Carry the last section from an earlier page forward, unless a section starts at the
+            // top of this page. Without an earlier section, the first bookmark on this page is used
+            // (there may be several).
             while (next < sections.Length && sections[next].PageNumber < page.Number)
             {
                 previous = sections[next++];
             }
 
-            var section = previous ?? (next < sections.Length && sections[next].PageNumber == page.Number
-                ? sections[next]
-                : null);
+            var firstOnPage = next < sections.Length && sections[next].PageNumber == page.Number ? sections[next] : null;
+            var section = firstOnPage is not null && (previous is null || StartsPage(firstOnPage, page))
+                ? firstOnPage
+                : previous;
             var location = section is null ? $"page {page.Number}" : $"{OneLine(section.Title)} (page {page.Number})";
 
             var text = ContentOrderTextExtractor.GetText(page).Trim();

@@ -581,4 +581,48 @@ public class DocumentReaderTests
             new(title, 0, new ExplicitDestination(page, ExplicitDestinationType.FitPage,
                 ExplicitDestinationCoordinates.Empty), []);
     }
+
+    [Fact]
+    public void Pdf_page_that_starts_with_a_section_is_named_after_it()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("sections.pdf");
+
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        var pages = Enumerable.Range(0, 4).Select(_ => builder.AddPage(PageSize.A4)).ToList();
+        // Page 1 starts with Setup and has Usage further down. Page 2 starts with Support. Page 3
+        // continues Limits, from the middle of page 2, before Notes starts. Page 4 has a running
+        // header above Contact, so it can't tell that Contact starts the page.
+        Heading(pages[0], "Setup", 700);
+        Heading(pages[0], "Usage", 400);
+        Heading(pages[1], "Support", 700);
+        Heading(pages[1], "Limits", 400);
+        pages[2].AddText("More limits.", 12, new PdfPoint(25, 700), font);
+        Heading(pages[2], "Notes", 400);
+        pages[3].AddText("Company handbook", 9, new PdfPoint(25, 800), font);
+        Heading(pages[3], "Contact", 700);
+
+        builder.Bookmarks = new Bookmarks([
+            Bookmark("Setup", 1, 700), Bookmark("Usage", 1, 400),
+            Bookmark("Support", 2, 700), Bookmark("Limits", 2, 400),
+            Bookmark("Notes", 3, 400),
+            Bookmark("Contact", 4, 700),
+        ]);
+        File.WriteAllBytes(path, builder.Build());
+
+        Assert.Equal(["Setup (page 1)", "Support (page 2)", "Limits (page 3)", "Notes (page 4)"],
+            DocumentReader.Read(path).Select(part => part.Location));
+
+        void Heading(PdfPageBuilder page, string title, double y)
+        {
+            page.AddText(title, 14, new PdfPoint(25, y), font);
+            page.AddText($"About {title.ToLowerInvariant()}.", 12, new PdfPoint(25, y - 20), font);
+        }
+
+        // A bookmark points a little above its heading's text, as LibreOffice and LaTeX do.
+        static DocumentBookmarkNode Bookmark(string title, int page, double y) =>
+            new(title, 0, new ExplicitDestination(page, ExplicitDestinationType.XyzCoordinates,
+                new ExplicitDestinationCoordinates(25, y + 16)), []);
+    }
 }
