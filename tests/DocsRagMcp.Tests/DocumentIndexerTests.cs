@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using Microsoft.Data.Sqlite;
+
 namespace DocsRagMcp.Tests;
 
 public sealed class DocumentIndexerTests : IDisposable
@@ -99,5 +102,50 @@ public sealed class DocumentIndexerTests : IDisposable
         Assert.True(_server.Embeddings.Inputs.Count > 1);
         Assert.All(_server.Embeddings.Inputs, input =>
             Assert.StartsWith("prices.csv\n\nPlan | Region | Price per seat\n", input));
+    }
+
+    [Fact]
+    public async Task Files_indexed_with_an_older_reader_are_read_again_once()
+    {
+        _server.Docs.Write("guide.md", "# Setup\nInstall the app.");
+        var pdf = _server.Docs.Combine("travel-policy.pdf");
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Fixtures", "travel-policy.pdf"), pdf);
+        await _server.Indexer.IndexFolderAsync(_server.Docs.Path);
+
+        // An index built before the PDF reader changed stored the plain hash.
+        SetStoredHash(pdf, Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(pdf))));
+        var callsBefore = _server.Embeddings.Calls;
+
+        var dryRun = await _server.Indexer.DryRunFolderAsync(_server.Docs.Path);
+        var report = await _server.Indexer.IndexFolderAsync(_server.Docs.Path);
+        var again = await _server.Indexer.IndexFolderAsync(_server.Docs.Path);
+
+        Assert.Equal((0, 1, 1), (dryRun.Added, dryRun.Updated, dryRun.Unchanged));
+        Assert.Equal((0, 1, 1), (report.Added, report.Updated, report.Unchanged));
+        Assert.True(_server.Embeddings.Calls > callsBefore);
+        Assert.Equal((0, 0, 2), (again.Added, again.Updated, again.Unchanged));
+    }
+
+    [Theory]
+    [InlineData("paper.pdf", 2)]
+    [InlineData("PAPER.PDF", 2)]
+    [InlineData("guide.md", 1)]
+    [InlineData("notes.rtf", 1)]
+    public void Reader_versions_start_at_1(string file, int version) =>
+        Assert.Equal(version, DocsRagMcp.Ingestion.DocumentReader.ReaderVersion(file));
+
+    private void SetStoredHash(string path, string hash)
+    {
+        using (var connection = new SqliteConnection($"Data Source={_server.Options.DatabasePath}"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE sources SET content_hash = $hash WHERE path = $path";
+            command.Parameters.AddWithValue("$hash", hash);
+            command.Parameters.AddWithValue("$path", path);
+            Assert.Equal(1, command.ExecuteNonQuery());
+        }
+
+        SqliteConnection.ClearAllPools();
     }
 }

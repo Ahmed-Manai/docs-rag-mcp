@@ -308,9 +308,16 @@ public sealed class DocumentIndexer(
         }
     }
 
+    /// <summary>
+    /// The file's SHA-256, followed by the version of its format's reader once that reader has
+    /// changed, so a file indexed with an older reader no longer matches and is read again. Files
+    /// whose reader never changed keep the plain hash, so upgrading doesn't embed them again.
+    /// </summary>
     private static async Task<string> HashFileAsync(string file, CancellationToken cancellationToken)
     {
         await using var stream = File.OpenRead(file);
-        return Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
+        var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken));
+        var readerVersion = DocumentReader.ReaderVersion(file);
+        return readerVersion == 1 ? hash : $"{hash}:reader{readerVersion}";
     }
 }

@@ -25,7 +25,7 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, LaTeX, J
 
 - **Runs fully local** with [Ollama](https://ollama.com), or uses OpenAI or Azure OpenAI embeddings
 - **One file, no database server**: the index is a single SQLite file
-- **Incremental**: re-indexing only embeds files that changed, and drops files you deleted
+- **Incremental**: re-indexing only embeds files that changed, or whose format a newer release reads better, and drops files you deleted
 - **Stays in sync**: indexed folders are watched, so new, edited and deleted files are picked up on their own, even changes made while the server was stopped
 - **Cites its sources**: every passage comes with its file path and heading, slide or PDF page, and PDF pages are named after their section when the PDF has bookmarks: `Attention (page 4)`
 - **Indexed files are MCP resources**: clients can list them and attach a whole document to the conversation

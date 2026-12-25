@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- When a release improves how a format is read, files of that format that are already in the index are read again on the next `index_folder` or when the server starts, even if they didn't change. Files of other formats are left alone, so they aren't embedded again. PDFs indexed before 0.25.0 are the first: they get their section names without having to be removed and indexed again. A dry run counts them as updated
+- No new dependency
+
 ## 0.25.0 - 2026-12-25
 
 - PDF passages are named after the section they are in, from the PDF's bookmarks, and keep their page: `Attention (page 4)`. LaTeX papers and PDFs exported from Word or LibreOffice have bookmarks. Pages before the first bookmark, and PDFs without bookmarks, stay `page 4`. A PDF already in the index keeps its old names until it changes; to rename its passages now, remove it with `remove_from_index` and index its folder again (#106, #108, by @AnkitPorwal04)
