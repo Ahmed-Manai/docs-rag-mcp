@@ -11,7 +11,8 @@ public static partial class DocumentReader
     /// <summary>
     /// Reads OpenDocument Presentation (.odp) as one part per slide, shaped like the
     /// PowerPoint reader: located as "Slide 3: Title" (or "Slide 3"), frames in order,
-    /// then "Notes:" and the speaker notes. Tables are one row per line.
+    /// then "Notes:" and the speaker notes. Text in drawn shapes and grouped shapes is read
+    /// too. Tables are one row per line.
     /// </summary>
     public static IReadOnlyList<DocumentPart> ReadOdp(Stream stream)
     {
@@ -28,10 +29,15 @@ public static partial class DocumentReader
             number++;
             var lines = new List<string>();
             string? title = null;
-            foreach (var frame in page.Elements(OdfDraw + "frame"))
+            // Text boxes and tables are frames; rectangles, arrows and callouts with text are custom
+            // shapes. Either can sit inside a group (draw:g), at any depth.
+            foreach (var shape in page.Descendants().Where(element =>
+                         IsOdpTextShape(element)
+                         && !element.Ancestors().Any(ancestor =>
+                             IsOdpTextShape(ancestor) || ancestor.Name == OdfPresentation + "notes")))
             {
-                var isTitle = (string?)frame.Attribute(OdfPresentation + "class") is "title" or "subtitle";
-                foreach (var line in FrameLines(frame))
+                var isTitle = (string?)shape.Attribute(OdfPresentation + "class") is "title" or "subtitle";
+                foreach (var line in FrameLines(shape))
                 {
                     if (isTitle) title ??= line;
                     lines.Add(line);
@@ -57,6 +63,9 @@ public static partial class DocumentReader
         }
 
         return parts;
+
+        static bool IsOdpTextShape(XElement element) =>
+            element.Name == OdfDraw + "frame" || element.Name == OdfDraw + "custom-shape";
 
         IEnumerable<string> FrameLines(XElement frame)
         {

@@ -325,11 +325,18 @@ public static partial class DocumentReader
 
         foreach (var line in body)
         {
-            if (LatexHeading(line) is { } title)
+            if (LatexHeading(line, out var after) is { } title)
             {
                 Flush();
                 heading = title;
                 hasBody = false;
+                // "\subsection{Optimizer} We used Adam..." keeps its text.
+                if (after.Trim().Length > 0)
+                {
+                    hasBody = true;
+                    current.Append(after.Trim()).Append('\n');
+                }
+
                 continue;
             }
 
@@ -375,9 +382,13 @@ public static partial class DocumentReader
 
     private static readonly string[] LatexHeadingCommands = ["chapter", "section", "subsection", "subsubsection"];
 
-    /// <summary>The title of a sectioning command on this line, or null.</summary>
-    private static string? LatexHeading(string line)
+    /// <summary>
+    /// The title of a sectioning command on this line, or null, and the rest of the line after
+    /// it. A short title for the table of contents (<c>\section[Short]{Long}</c>) is skipped.
+    /// </summary>
+    private static string? LatexHeading(string line, out string after)
     {
+        after = string.Empty;
         var text = line.TrimStart();
         foreach (var command in LatexHeadingCommands)
         {
@@ -386,13 +397,48 @@ public static partial class DocumentReader
 
             var rest = text[prefix.Length..].TrimStart();
             if (rest.StartsWith('*')) rest = rest[1..].TrimStart();
+            if (rest.StartsWith('['))
+            {
+                var close = LatexOptionalEnd(rest);
+                if (close < 0) continue;
+                rest = rest[(close + 1)..].TrimStart();
+            }
+
             if (rest.StartsWith('{') && TryLatexGroup(rest, out var title) && title.Trim().Length > 0)
             {
+                after = rest[(title.Length + 2)..];
                 return title.Trim();
             }
         }
 
         return null;
+    }
+
+    /// <summary>The index of the <c>]</c> closing a <c>[...]</c> at the start of the text, or -1.</summary>
+    private static int LatexOptionalEnd(string text)
+    {
+        var braces = 0;
+        for (var i = 1; i < text.Length; i++)
+        {
+            if (text[i] == '\\')
+            {
+                i++;
+            }
+            else if (text[i] == '{')
+            {
+                braces++;
+            }
+            else if (text[i] == '}')
+            {
+                braces--;
+            }
+            else if (text[i] == ']' && braces == 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>The argument of the first <c>\title{...}</c> in the text, or null.</summary>
@@ -917,13 +963,36 @@ public static partial class DocumentReader
     [GeneratedRegex(@"\n{3,}")]
     private static partial Regex BlankLines();
 
+    /// <summary>
+    /// The bookmarks that point to a page of the PDF, in page order. Untitled ones are left out,
+    /// and a PDF whose outline can't be read keeps its text with plain page names.
+    /// </summary>
+    private static DocumentBookmarkNode[] PdfSections(PdfDocument document)
+    {
+        try
+        {
+            return document.TryGetBookmarks(out var bookmarks)
+                ? bookmarks.GetNodes().OfType<DocumentBookmarkNode>()
+                    .Where(node => !string.IsNullOrWhiteSpace(node.Title))
+                    .OrderBy(node => node.PageNumber)
+                    .ToArray()
+                : [];
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The text with line breaks and runs of spaces turned into single spaces.</summary>
+    private static string OneLine(string text) =>
+        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
     private static IReadOnlyList<DocumentPart> ReadPdf(string path)
     {
         using var document = PdfDocument.Open(path);
         var parts = new List<DocumentPart>();
-        var sections = document.TryGetBookmarks(out var bookmarks)
-            ? bookmarks.GetNodes().OfType<DocumentBookmarkNode>().OrderBy(node => node.PageNumber).ToArray()
-            : [];
+        var sections = PdfSections(document);
         var next = 0;
         DocumentBookmarkNode? previous = null;
 
@@ -939,7 +1008,7 @@ public static partial class DocumentReader
             var section = previous ?? (next < sections.Length && sections[next].PageNumber == page.Number
                 ? sections[next]
                 : null);
-            var location = section is null ? $"page {page.Number}" : $"{section.Title} (page {page.Number})";
+            var location = section is null ? $"page {page.Number}" : $"{OneLine(section.Title)} (page {page.Number})";
 
             var text = ContentOrderTextExtractor.GetText(page).Trim();
             if (text.Length > 0)

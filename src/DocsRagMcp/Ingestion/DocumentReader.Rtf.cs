@@ -115,6 +115,18 @@ public static partial class DocumentReader
                 continue;
             }
 
+            if (symbol is '\r' or '\n')
+            {
+                // "\" at the end of a source line is \par. macOS TextEdit ends every line this way.
+                if (!group.Skip && group.SkipNext == 0)
+                {
+                    text.Append('\n');
+                }
+
+                i += 2;
+                continue;
+            }
+
             if (symbol == '*')
             {
                 // An ignorable destination: everything up to the group's closing brace is skipped.

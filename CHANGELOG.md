@@ -2,11 +2,12 @@
 
 ## Unreleased
 
-- PDF passages use section names from the document's bookmarks when available, retaining page numbers. PDFs without bookmarks keep their existing page labels. Already indexed PDFs keep their old locations until reindexed (#106).
-- `index_folder` takes an optional `dryRun`, which reports what would be added, updated, left unchanged or removed, the total size of the files that would be read and up to 50 of them, without indexing, embedding or watching anything (#42, by @saurabhbhoir456)
-- Rich Text Format (`.rtf`) files are indexed: text, paragraph and line breaks, tabs and Unicode escapes are read, while font, colour, style, metadata and picture groups are left out (#68, #70)
-- OpenDocument Presentation files (`.odp`) are indexed slide by slide, cited as `Slide 3: Title`, with tables read row by row and speaker notes kept with their slide (#75, by @saurabhbhoir456)
-- LaTeX files (`.tex`) are split at `\chapter` and `\section` to `\subsubsection`, comments are removed (`\%` stays), and the `\title` names the text before the first heading (#80, by @saurabhbhoir456)
+- PDF passages are named after the section they are in, from the PDF's bookmarks, and keep their page: `Attention (page 4)`. LaTeX papers and PDFs exported from Word or LibreOffice have bookmarks. Pages before the first bookmark, and PDFs without bookmarks, stay `page 4`. A PDF already in the index keeps its old names until it changes; to rename its passages now, remove it with `remove_from_index` and index its folder again (#106, #108, by @AnkitPorwal04)
+- Rich Text Format files (`.rtf`) from WordPad, Word, LibreOffice and macOS TextEdit are indexed as their text, with paragraph and line breaks, tabs, tables one row per line, Word's typographic punctuation and Unicode escapes, while fonts, colours, styles, metadata and pictures are left out (#68, #70, by @saurabhbhoir456)
+- OpenDocument Presentations (`.odp`) are indexed slide by slide, cited as `Slide 3: Title`, with tables read row by row and speaker notes kept with their slide. Text in drawn shapes and grouped shapes is read too (#75, #85, by @saurabhbhoir456)
+- LaTeX files (`.tex`) are split at `\chapter` and `\section` to `\subsubsection`, comments are removed (`\%` stays), and the `\title` names the text before the first heading. Text written on a heading's line (`\subsection{Optimizer} We used Adam...`) stays in its section, and a short title for the table of contents (`\section[Short]{Long title}`) is skipped (#80, #84, by @saurabhbhoir456)
+- `index_folder` takes an optional `dryRun`, which reports what would be added, updated, left unchanged or removed, the total size of the files that would be read and up to 50 of them, without reading, embedding, storing or watching anything. Like a real run, it stops when the index was built with another embedding model (#42, #86, by @saurabhbhoir456)
+- No new dependency
 
 ## 0.24.0 - 2026-12-24
 

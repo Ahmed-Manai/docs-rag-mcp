@@ -82,6 +82,8 @@ public sealed class DocumentIndexer(
     {
         const int listLimit = 50;
         var root = pathGuard.ResolveFolder(folder);
+        // A real run would stop here, so the dry run does too instead of reporting files as unchanged.
+        await store.CheckEmbeddingModelAsync(options.EmbeddingModelId, claimIfUnset: false, cancellationToken);
 
         int added = 0, updated = 0, unchanged = 0;
         long bytes = 0;

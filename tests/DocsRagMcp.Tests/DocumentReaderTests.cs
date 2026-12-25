@@ -538,4 +538,47 @@ public class DocumentReaderTests
     {
         Assert.Equal(supported, DocumentReader.IsSupported(fileName));
     }
+
+    [Fact]
+    public void Latex_heading_keeps_text_on_its_line_and_skips_a_short_title()
+    {
+        var parts = DocumentReader.SplitLatex("""
+            \section[Training]{Training the model}
+            The model was trained twice.
+            \subsection{Optimizer} We used the Adam optimizer.
+            \subsection*{Schedule}\label{sec:schedule}
+            Warmup first.
+            """);
+
+        Assert.Equal(["Training the model", "Optimizer", "Schedule"], parts.Select(part => part.Location));
+        Assert.Equal("Optimizer\nWe used the Adam optimizer.", parts[1].Text);
+        Assert.Equal("Schedule\n\\label{sec:schedule}\nWarmup first.", parts[2].Text);
+    }
+
+    [Fact]
+    public void Pdf_bookmark_titles_are_one_line_and_untitled_bookmarks_are_skipped()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("titles.pdf");
+
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        for (var number = 1; number <= 2; number++)
+        {
+            builder.AddPage(PageSize.A4).AddText($"Text on page {number}.", 12, new PdfPoint(25, 700), font);
+        }
+
+        builder.Bookmarks = new Bookmarks([
+            Bookmark("  Results\n  and discussion ", 1),
+            Bookmark(" ", 2),
+        ]);
+        File.WriteAllBytes(path, builder.Build());
+
+        Assert.Equal(["Results and discussion (page 1)", "Results and discussion (page 2)"],
+            DocumentReader.Read(path).Select(part => part.Location));
+
+        static DocumentBookmarkNode Bookmark(string title, int page) =>
+            new(title, 0, new ExplicitDestination(page, ExplicitDestinationType.FitPage,
+                ExplicitDestinationCoordinates.Empty), []);
+    }
 }

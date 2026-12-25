@@ -85,4 +85,14 @@ public sealed class RtfReaderTests : IDisposable
         File.WriteAllText(path, rtf);
         return path;
     }
+
+    [Fact]
+    public void A_backslash_at_the_end_of_a_line_is_a_paragraph_break()
+    {
+        // How macOS TextEdit writes paragraphs.
+        var part = Assert.Single(DocumentReader.Read(WriteRtf("textedit.rtf",
+            "{\\rtf1\\ansi\\cocoartf2639\n\\f0\\fs24 \\cf0 Welcome!\\\nFirst of all, thanks.\\\r\nBye.}")));
+
+        Assert.Equal("Welcome!\nFirst of all, thanks.\nBye.", part.Text);
+    }
 }

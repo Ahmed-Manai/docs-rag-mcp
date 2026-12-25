@@ -53,6 +53,28 @@ public sealed class OdpReaderTests : IDisposable
     }
 
     [Fact]
+    public void Text_in_drawn_and_grouped_shapes_is_read()
+    {
+        var path = WriteOdp("shapes.odp", """
+            <draw:page draw:name="page1">
+              <draw:frame presentation:class="title"><draw:text-box><text:p>Print settings</text:p></draw:text-box></draw:frame>
+              <draw:custom-shape><text:p>Layer height 0.2 mm</text:p></draw:custom-shape>
+              <draw:g>
+                <draw:frame><draw:text-box><text:p>Material</text:p></draw:text-box></draw:frame>
+                <draw:g><draw:custom-shape><text:p>ABS</text:p></draw:custom-shape></draw:g>
+              </draw:g>
+              <presentation:notes>
+                <draw:frame presentation:class="notes"><draw:text-box><text:p>Mention the enclosure.</text:p></draw:text-box></draw:frame>
+              </presentation:notes>
+            </draw:page>
+            """);
+
+        var part = Assert.Single(DocumentReader.Read(path));
+        Assert.Equal(("Slide 1: Print settings", "Print settings\nLayer height 0.2 mm\nMaterial\nABS\nNotes:\nMention the enclosure."),
+            (part.Location, part.Text));
+    }
+
+    [Fact]
     public void Missing_content_is_rejected()
     {
         var path = _folder.Combine("missing.odp");

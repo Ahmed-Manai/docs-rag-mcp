@@ -1,4 +1,5 @@
 using DocsRagMcp.Resources;
+using DocsRagMcp.Storage;
 using ModelContextProtocol;
 
 namespace DocsRagMcp.Tests;
@@ -250,5 +251,19 @@ public sealed class DocsToolsTests : IDisposable
         Assert.Contains(guide, await _server.Tools.ListSourcesAsync());
         Assert.Contains("Removed", await _server.Tools.RemoveFromIndexAsync(guide));
         Assert.Contains("empty", await _server.Tools.ListSourcesAsync());
+    }
+
+    [Fact]
+    public async Task Dry_run_on_an_index_built_with_another_model_says_so()
+    {
+        var store = new ChunkStore(_server.Options.DatabasePath);
+        await store.CheckEmbeddingModelAsync("openai/another-model", claimIfUnset: true);
+        await store.ReplaceSourceAsync(_server.Docs.Combine("old.md"), "h1", []);
+        _server.Docs.Write("guide.md", "# Setup\nInstall the app.");
+
+        var error = await Assert.ThrowsAsync<McpException>(
+            () => _server.Tools.IndexFolderAsync(_server.Docs.Path, dryRun: true));
+
+        Assert.Contains("openai/another-model", error.Message);
     }
 }
