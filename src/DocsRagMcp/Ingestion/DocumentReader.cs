@@ -47,6 +47,22 @@ public static partial class DocumentReader
     private static readonly HashSet<string> SrtExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".srt" };
 
+    /// <summary>
+    /// Formats whose reader changed in a way that changes the passages of files that were already
+    /// indexed. Raise a format's number when its reader changes like that: files of that format
+    /// indexed with an older reader are then read again on the next index or sync, even when the
+    /// file itself is unchanged. Formats that aren't listed are at version 1.
+    /// </summary>
+    private static readonly Dictionary<string, int> ReaderVersions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // 0.25.0 names PDF pages after their section, from the bookmarks.
+        [".pdf"] = 2,
+    };
+
+    /// <summary>The version of the reader for this file's format, 1 unless it changed since.</summary>
+    public static int ReaderVersion(string path) =>
+        ReaderVersions.TryGetValue(Path.GetExtension(path), out var version) ? version : 1;
+
     public static IReadOnlyCollection<string> SupportedExtensions { get; } =
         [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, .. LatexExtensions, .. WebVttExtensions, .. SrtExtensions, ".docx", ".odt", ".ods", ".odp", ".epub", ".ipynb", ".pptx", ".xlsx", ".csv", ".tsv", ".pdf", ".rtf"];
 
