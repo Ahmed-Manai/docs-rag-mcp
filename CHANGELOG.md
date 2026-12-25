@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.25.0 - 2026-12-25
 
 - PDF passages are named after the section they are in, from the PDF's bookmarks, and keep their page: `Attention (page 4)`. LaTeX papers and PDFs exported from Word or LibreOffice have bookmarks. Pages before the first bookmark, and PDFs without bookmarks, stay `page 4`. A PDF already in the index keeps its old names until it changes; to rename its passages now, remove it with `remove_from_index` and index its folder again (#106, #108, by @AnkitPorwal04)
 - Rich Text Format files (`.rtf`) from WordPad, Word, LibreOffice and macOS TextEdit are indexed as their text, with paragraph and line breaks, tabs, tables one row per line, Word's typographic punctuation and Unicode escapes, while fonts, colours, styles, metadata and pictures are left out (#68, #70, by @saurabhbhoir456)
