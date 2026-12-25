@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- PDF passages are named after the section they are in, from the PDF's bookmarks, and keep their page: `Attention (page 4)`. LaTeX papers and PDFs exported from Word or LibreOffice have bookmarks. Pages before the first bookmark, and PDFs without bookmarks, stay `page 4`. A PDF already in the index keeps its old names until it changes; to rename its passages now, remove it with `remove_from_index` and index its folder again (#106, #108, by @AnkitPorwal04)
+- Rich Text Format files (`.rtf`) from WordPad, Word, LibreOffice and macOS TextEdit are indexed as their text, with paragraph and line breaks, tabs, tables one row per line, Word's typographic punctuation and Unicode escapes, while fonts, colours, styles, metadata and pictures are left out (#68, #70, by @saurabhbhoir456)
+- OpenDocument Presentations (`.odp`) are indexed slide by slide, cited as `Slide 3: Title`, with tables read row by row and speaker notes kept with their slide. Text in drawn shapes and grouped shapes is read too (#75, #85, by @saurabhbhoir456)
+- LaTeX files (`.tex`) are split at `\chapter` and `\section` to `\subsubsection`, comments are removed (`\%` stays), and the `\title` names the text before the first heading. Text written on a heading's line (`\subsection{Optimizer} We used Adam...`) stays in its section, and a short title for the table of contents (`\section[Short]{Long title}`) is skipped (#80, #84, by @saurabhbhoir456)
+- `index_folder` takes an optional `dryRun`, which reports what would be added, updated, left unchanged or removed, the total size of the files that would be read and up to 50 of them, without reading, embedding, storing or watching anything. Like a real run, it stops when the index was built with another embedding model (#42, #86, by @saurabhbhoir456)
+- No new dependency
+
 ## 0.24.0 - 2026-12-24
 
 - OpenDocument spreadsheets (`.ods`) are indexed one part per visible sheet, like Excel workbooks: each row is one line with its non-empty cells joined by ` | `, Calc's padding of empty cells and rows to the sheet's edge is skipped, and a long sheet starts every passage with its column names when its first row looks like a header. Formatted numbers such as `10.50 €`, `15%` and dates count as numbers for that check, and hidden sheets are skipped (#87, #104, by @Anilduz)

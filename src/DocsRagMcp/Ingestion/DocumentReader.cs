@@ -4,6 +4,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
+using UglyToad.PdfPig.Outline;
 
 namespace DocsRagMcp.Ingestion;
 
@@ -37,6 +38,9 @@ public static partial class DocumentReader
     private static readonly HashSet<string> HtmlExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".html", ".htm" };
 
+    private static readonly HashSet<string> LatexExtensions =
+        new(StringComparer.OrdinalIgnoreCase) { ".tex" };
+
     private static readonly HashSet<string> WebVttExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".vtt" };
 
@@ -44,7 +48,7 @@ public static partial class DocumentReader
         new(StringComparer.OrdinalIgnoreCase) { ".srt" };
 
     public static IReadOnlyCollection<string> SupportedExtensions { get; } =
-        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, .. WebVttExtensions, .. SrtExtensions, ".docx", ".odt", ".ods", ".epub", ".ipynb", ".pptx", ".xlsx", ".csv", ".tsv", ".pdf"];
+        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, .. LatexExtensions, .. WebVttExtensions, .. SrtExtensions, ".docx", ".odt", ".ods", ".odp", ".epub", ".ipynb", ".pptx", ".xlsx", ".csv", ".tsv", ".pdf", ".rtf"];
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
@@ -85,6 +89,12 @@ public static partial class DocumentReader
             return ReadOdt(stream);
         }
 
+        if (extension.Equals(".odp", StringComparison.OrdinalIgnoreCase))
+        {
+            using var stream = File.OpenRead(path);
+            return ReadOdp(stream);
+        }
+
         if (extension.Equals(".ods", StringComparison.OrdinalIgnoreCase))
         {
             using var stream = File.OpenRead(path);
@@ -101,6 +111,11 @@ public static partial class DocumentReader
         {
             using var stream = File.OpenRead(path);
             return ReadNotebook(stream);
+        }
+
+        if (extension.Equals(".rtf", StringComparison.OrdinalIgnoreCase))
+        {
+            return ReadRtf(File.ReadAllText(path));
         }
 
         if (HtmlExtensions.Contains(extension))
@@ -134,6 +149,11 @@ public static partial class DocumentReader
         if (OrgExtensions.Contains(extension))
         {
             return SplitOrg(text);
+        }
+
+        if (LatexExtensions.Contains(extension))
+        {
+            return SplitLatex(text);
         }
 
         if (WebVttExtensions.Contains(extension))
@@ -277,6 +297,203 @@ public static partial class DocumentReader
     [GeneratedRegex(@"^\*{1,3} +(?:(?:TODO|DONE) +)?(?:\[#[A-Za-z0-9]\] +)?(?<title>\S.*?)" +
         @"(?:\s+:[\w@#%:]+:)?\s*$")]
     private static partial Regex OrgHeading();
+
+    /// <summary>
+    /// Splits LaTeX at its sectioning commands, the way Markdown files are split. Only
+    /// <c>\chapter</c> and <c>\section</c> to <c>\subsubsection</c> (starred or not) split;
+    /// deeper ones stay as text. Comments are removed (<c>\%</c> is a percent sign), text
+    /// outside <c>\begin{document}</c>...<c>\end{document}</c> is ignored, and a document
+    /// title names the text before the first heading. A file without
+    /// <c>\begin{document}</c> (a chapter pulled in with <c>\input</c>) is read whole.
+    /// </summary>
+    public static IReadOnlyList<DocumentPart> SplitLatex(string latex)
+    {
+        var lines = latex.ReplaceLineEndings("\n").Split('\n')
+            .Select(StripLatexComment).ToArray();
+
+        var begin = Array.FindIndex(lines, line => line.Contains("\\begin{document}", StringComparison.Ordinal));
+        var end = begin >= 0
+            ? Array.FindIndex(lines, begin, line => line.Contains("\\end{document}", StringComparison.Ordinal))
+            : -1;
+        var body = begin >= 0 ? lines[(begin + 1)..(end >= 0 ? end : lines.Length)] : lines;
+        var documentTitle = LatexTitle(string.Join("\n", begin >= 0 ? lines[..begin] : lines));
+
+        var parts = new List<DocumentPart>();
+        var current = new StringBuilder();
+        string? heading = null;
+        var hasBody = false;
+
+        foreach (var line in body)
+        {
+            if (LatexHeading(line, out var after) is { } title)
+            {
+                Flush();
+                heading = title;
+                hasBody = false;
+                // "\subsection{Optimizer} We used Adam..." keeps its text.
+                if (after.Trim().Length > 0)
+                {
+                    hasBody = true;
+                    current.Append(after.Trim()).Append('\n');
+                }
+
+                continue;
+            }
+
+            // Renders the title, which is already this part's location.
+            if (line.Trim() == "\\maketitle") continue;
+
+            if (line.Trim().Length > 0)
+            {
+                hasBody = true;
+            }
+
+            current.Append(line).Append('\n');
+        }
+
+        Flush();
+        return parts;
+
+        void Flush()
+        {
+            var text = current.ToString().Trim();
+            current.Clear();
+            if (text.Length > 0 && hasBody)
+            {
+                parts.Add(new DocumentPart(heading is null ? text : heading + "\n" + text, heading ?? documentTitle));
+            }
+        }
+    }
+
+    /// <summary>Cuts a LaTeX comment: an unescaped <c>%</c> to the end of the line.</summary>
+    private static string StripLatexComment(string line)
+    {
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (line[i] != '%') continue;
+            var backslashes = 0;
+            for (var j = i - 1; j >= 0 && line[j] == '\\'; j--) backslashes++;
+            // \% is a percent sign; \\% is a line break followed by a comment.
+            if (backslashes % 2 == 0) return line[..i];
+        }
+
+        return line;
+    }
+
+    private static readonly string[] LatexHeadingCommands = ["chapter", "section", "subsection", "subsubsection"];
+
+    /// <summary>
+    /// The title of a sectioning command on this line, or null, and the rest of the line after
+    /// it. A short title for the table of contents (<c>\section[Short]{Long}</c>) is skipped.
+    /// </summary>
+    private static string? LatexHeading(string line, out string after)
+    {
+        after = string.Empty;
+        var text = line.TrimStart();
+        foreach (var command in LatexHeadingCommands)
+        {
+            var prefix = "\\" + command;
+            if (!text.StartsWith(prefix, StringComparison.Ordinal)) continue;
+
+            var rest = text[prefix.Length..].TrimStart();
+            if (rest.StartsWith('*')) rest = rest[1..].TrimStart();
+            if (rest.StartsWith('['))
+            {
+                var close = LatexOptionalEnd(rest);
+                if (close < 0) continue;
+                rest = rest[(close + 1)..].TrimStart();
+            }
+
+            if (rest.StartsWith('{') && TryLatexGroup(rest, out var title) && title.Trim().Length > 0)
+            {
+                after = rest[(title.Length + 2)..];
+                return title.Trim();
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The index of the <c>]</c> closing a <c>[...]</c> at the start of the text, or -1.</summary>
+    private static int LatexOptionalEnd(string text)
+    {
+        var braces = 0;
+        for (var i = 1; i < text.Length; i++)
+        {
+            if (text[i] == '\\')
+            {
+                i++;
+            }
+            else if (text[i] == '{')
+            {
+                braces++;
+            }
+            else if (text[i] == '}')
+            {
+                braces--;
+            }
+            else if (text[i] == ']' && braces == 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The argument of the first <c>\title{...}</c> in the text, or null.</summary>
+    private static string? LatexTitle(string text)
+    {
+        var index = text.IndexOf("\\title", StringComparison.Ordinal);
+        while (index >= 0)
+        {
+            var after = text[(index + "\\title".Length)..];
+            // \titleformat and \titlerule are different commands.
+            if (after.Length == 0 || !char.IsLetter(after[0]))
+            {
+                var brace = after.IndexOf('{');
+                return brace >= 0 && TryLatexGroup(after[brace..], out var title) && title.Trim().Length > 0
+                    ? title.Trim()
+                    : null;
+            }
+
+            index = text.IndexOf("\\title", index + 1, StringComparison.Ordinal);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The content of a <c>{...}</c> group at the start of the text, with nested braces
+    /// balanced. Escaped braces (<c>\{</c>, <c>\}</c>) do not count.
+    /// </summary>
+    private static bool TryLatexGroup(string text, out string content)
+    {
+        content = string.Empty;
+        if (text.Length == 0 || text[0] != '{') return false;
+
+        var depth = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\\' && i + 1 < text.Length && text[i + 1] is '{' or '}')
+            {
+                i++;
+                continue;
+            }
+
+            if (text[i] == '{')
+            {
+                depth++;
+            }
+            else if (text[i] == '}' && --depth == 0)
+            {
+                content = text[1..i];
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Splits AsciiDoc at its headings, the way Markdown files are split. Only the first three
@@ -746,17 +963,57 @@ public static partial class DocumentReader
     [GeneratedRegex(@"\n{3,}")]
     private static partial Regex BlankLines();
 
+    /// <summary>
+    /// The bookmarks that point to a page of the PDF, in page order. Untitled ones are left out,
+    /// and a PDF whose outline can't be read keeps its text with plain page names.
+    /// </summary>
+    private static DocumentBookmarkNode[] PdfSections(PdfDocument document)
+    {
+        try
+        {
+            return document.TryGetBookmarks(out var bookmarks)
+                ? bookmarks.GetNodes().OfType<DocumentBookmarkNode>()
+                    .Where(node => !string.IsNullOrWhiteSpace(node.Title))
+                    .OrderBy(node => node.PageNumber)
+                    .ToArray()
+                : [];
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The text with line breaks and runs of spaces turned into single spaces.</summary>
+    private static string OneLine(string text) =>
+        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
     private static IReadOnlyList<DocumentPart> ReadPdf(string path)
     {
         using var document = PdfDocument.Open(path);
         var parts = new List<DocumentPart>();
+        var sections = PdfSections(document);
+        var next = 0;
+        DocumentBookmarkNode? previous = null;
 
         foreach (var page in document.GetPages())
         {
+            // Carry the last section from an earlier page forward. Only if there is no earlier
+            // section do we choose the first bookmark on this page (there may be several).
+            while (next < sections.Length && sections[next].PageNumber < page.Number)
+            {
+                previous = sections[next++];
+            }
+
+            var section = previous ?? (next < sections.Length && sections[next].PageNumber == page.Number
+                ? sections[next]
+                : null);
+            var location = section is null ? $"page {page.Number}" : $"{OneLine(section.Title)} (page {page.Number})";
+
             var text = ContentOrderTextExtractor.GetText(page).Trim();
             if (text.Length > 0)
             {
-                parts.Add(new DocumentPart(text, $"page {page.Number}"));
+                parts.Add(new DocumentPart(text, location));
             }
         }
 

@@ -17,7 +17,7 @@
 
 An [MCP](https://modelcontextprotocol.io) server, written in C#, that lets Claude, GitHub Copilot, Cursor and other AI assistants search **your own documents** with retrieval-augmented generation (RAG).
 
-Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter notebooks, text, HTML, Word, OpenDocument Text, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV, WebVTT/SRT transcripts or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
+Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, LaTeX, Jupyter notebooks, text, HTML, Word, OpenDocument Text, OpenDocument Presentations, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV, WebVTT/SRT transcripts, Rich Text Format or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
 
 ![A terminal runs samples/smoke.cs: index_folder indexes the sample handbook, then search_docs answers "Can I spend a month working from Spain?" with the "Working from another country" section of remote-work.md](assets/demo.gif)
 
@@ -27,7 +27,7 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter 
 - **One file, no database server**: the index is a single SQLite file
 - **Incremental**: re-indexing only embeds files that changed, and drops files you deleted
 - **Stays in sync**: indexed folders are watched, so new, edited and deleted files are picked up on their own, even changes made while the server was stopped
-- **Cites its sources**: every passage comes with its file path and heading, slide or PDF page
+- **Cites its sources**: every passage comes with its file path and heading, slide or PDF page, and PDF pages are named after their section when the PDF has bookmarks: `Attention (page 4)`
 - **Indexed files are MCP resources**: clients can list them and attach a whole document to the conversation
 - **Reads HTML too**: saved web pages and generated docs sites are split at their headings, without scripts, styles, menus, headers and footers, and tables are read one row per line
 - **Reads PowerPoint presentations**: `.pptx` text shapes are indexed in presentation order and cited by slide number and title when available. Tables are read row by row, one row per line, and speaker notes follow the text of the slide they belong to.
@@ -36,6 +36,9 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter 
 - **Reads Jupyter notebooks**: Markdown headings name sections, code cells stay with the surrounding text, and cell outputs are skipped
 - **Reads EPUB books**: XHTML chapters follow the book’s reading order and are split at headings, and text before a chapter's first heading is named from the book's table of contents (EPUB 3 or EPUB 2)
 - **Reads OpenDocument Text documents**: `.odt` files are split at outline levels 1 to 3, with lists and tables kept readable
+- **Reads OpenDocument Presentations**: `.odp` files are indexed slide by slide, cited as `Slide 3: Title`, with text from text boxes, drawn shapes and groups, tables read row by row and speaker notes after the slide they belong to
+- **Reads Rich Text Format**: `.rtf` files from WordPad, Word, LibreOffice or macOS TextEdit are read as their text, with tables one row per line
+- **Reads LaTeX**: `.tex` files are split at `\chapter` and `\section` to `\subsubsection`, without comments, and the `\title` names the text before the first heading. Commands such as `\emph{}` stay in the text, and `\input` files are indexed on their own
 - **Reads OpenDocument Spreadsheets**: `.ods` files are indexed one part per sheet, cited as `Sheet: name`, with one row per line and non-empty cells joined by ` | `; hidden sheets are skipped, and a long sheet repeats its column names in each passage, like Excel
 - **Reads Excel workbooks**: `.xlsx` files are indexed one part per visible sheet, cited as `Sheet: name`; hidden sheets are skipped and each row is one line, with its non-empty cells joined by ` | `. A long sheet is split between rows, and each passage starts with the column names when the first row is a header
 - **Reads delimited tables**: `.csv` and `.tsv` files become one part per file, with one line per row. CSV recognizes comma, semicolon and tab separators, and quoted cells can contain separators or line breaks. A long table is split between rows, and each passage starts with the column names when the first row looks like a header
@@ -69,7 +72,7 @@ Neither "Spain" nor "month" appears in the document. The search matches on meani
 ```mermaid
 flowchart LR
     A[AI assistant<br/>Claude, Copilot, Cursor] -- MCP over stdio --> B[docs-rag-mcp]
-    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .org / .txt / .html / .vtt / .srt / .docx / .odt / .ods / .epub / .pptx / .xlsx / .csv / .tsv / .pdf<br/>split by heading, slide or page<br/>chunk with overlap]
+    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .org / .tex / .txt / .html / .vtt / .srt / .docx / .odt / .odp / .ods / .epub / .pptx / .xlsx / .csv / .tsv / .pdf / .rtf<br/>split by heading, slide or page<br/>chunk with overlap]
     C --> D[Embedding model<br/>Ollama, OpenAI, Azure OpenAI]
     D --> E[(SQLite<br/>chunks + vectors)]
     B -- search_docs --> D
@@ -187,7 +190,7 @@ It answers from the "Working from another country" section of `remote-work.md`, 
 
 | Tool | What it does |
 |------|--------------|
-| `index_folder` | Indexes the Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter notebooks, text, HTML, Word, OpenDocument Text, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV, WebVTT/SRT transcripts and PDF files in a folder and its subfolders. Unchanged files are skipped and deleted files are removed. Files that couldn't be read, and files with no text to search such as scanned PDFs, are named. The folder is then watched and kept in sync. |
+| `index_folder` | Indexes the Markdown, reStructuredText, AsciiDoc, Org mode, LaTeX, Jupyter notebooks, text, HTML, Word, OpenDocument Text, OpenDocument Presentations, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV, WebVTT/SRT transcripts, Rich Text Format and PDF files in a folder and its subfolders. Unchanged files are skipped and deleted files are removed. Files that couldn't be read, and files with no text to search such as scanned PDFs, are named. The folder is then watched and kept in sync. Optional `dryRun` reports what would be added, updated, left unchanged or removed, and which files would be read, without indexing, embedding or watching anything. |
 | `search_docs` | Returns the passages closest in meaning to a question, with file, section and score. Optional `topK` (1-20) and `folder`, which limits the search to part of the index (see below). |
 | `list_sources` | Shows where the index is, its size and the embedding model that built it, then lists the indexed files with their number of chunks, or "no text found", and when they were indexed, and the watched folders. An optional `folder` limits the list to one part of the index, the same way `search_docs` limits a search. |
 | `remove_from_index` | Removes a file, or every file in a folder, from the index, and stops watching the folder. Files on disk are never touched. |
@@ -212,7 +215,7 @@ Every indexed file is also an [MCP resource](https://modelcontextprotocol.io/spe
 |---|---|
 | URI | The file's `file://` URI, for example `file:///home/me/notes/handbook/travel.md` or `file:///C:/Users/me/notes/handbook/travel.md` |
 | Name | The indexed folder and the path inside it, for example `handbook/travel.md` |
-| Content | Markdown and text files as they are on disk. Jupyter notebooks, HTML, Word, OpenDocument Text, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV and PDF files as the text extracted for the index, with PDF pages marked `[page 2]` |
+| Content | Markdown and text files as they are on disk. Jupyter notebooks, LaTeX, HTML, Word, OpenDocument Text, OpenDocument Presentations, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV, Rich Text Format and PDF files as the text extracted for the index, with PDF pages marked `[Section (page 2)]` when bookmarks name the section, or `[page 2]` otherwise |
 | MIME type | `text/markdown` for Markdown files, `text/plain` for everything else |
 
 The list follows the index: when files are indexed, changed or removed, the server sends `notifications/resources/list_changed`.
@@ -339,7 +342,7 @@ An alias can also hurt, because a word can mean something else in another questi
 
 The article [I built a local RAG server for Claude and Copilot in C#. Here is what I learned about search.](https://dev.to/ahmed_manai/i-built-a-local-rag-server-for-claude-and-copilot-in-c-here-is-what-i-learned-about-search-2h3) walks through these choices and what they changed in the search results.
 
-- **Chunking follows the document's structure.** Markdown, HTML, Word, OpenDocument Text and EPUB documents are split at headings, PowerPoint presentations by slide and PDFs by page before being cut into chunks, so every passage knows where it came from. Chunks break at paragraph boundaries when they can, and overlap a little so an idea that spans two chunks can still be found.
+- **Chunking follows the document's structure.** Markdown, LaTeX, HTML, Word, OpenDocument Text and EPUB documents are split at headings, PowerPoint and OpenDocument presentations by slide and PDFs by page, named after their bookmarks, before being cut into chunks, so every passage knows where it came from. Chunks break at paragraph boundaries when they can, and overlap a little so an idea that spans two chunks can still be found.
 - **Each chunk is embedded with its context.** The text sent to the embedding model starts with the file name and heading (for example `travel-and-expenses.md > Hotels`). A short passage like "220 EUR in Paris" then still matches a question about hotel budgets.
 - **Exact cosine search, with the vectors in memory.** Vectors are stored as blobs in SQLite and compared with `TensorPrimitives.CosineSimilarity`, which uses SIMD, so no native vector extension is needed. Reading the blobs back from SQLite was about two thirds of a search's time, so the server keeps a copy in one array, read in the background as it starts and again after the index changes. A generation number in the index file, bumped by every write, tells when the copy is out of date, also when another server process changed the file. On 100,000 chunks (768 dimensions, about 290 MB in memory), a search by meaning takes about 35 ms instead of 245 ms. Exact search stays fast well beyond personal and team document sets, so an approximate vector index is only on the roadmap for much larger ones. The measurements are in [#56](https://github.com/Ahmed-Manai/docs-rag-mcp/issues/56), and `samples/bench/search-bench.cs` repeats them.
 - **Hybrid ranking.** Embeddings are good at meaning but can miss exact terms: in testing, "require a login" matched a page about *logging*. Each chunk is therefore also indexed with SQLite's built-in FTS5 full-text search (porter stemming, headings weighted twice as much as body text). A search scores the candidates both ways, scales both scores to 0..1 and blends them 90% meaning, 10% keywords. Keywords settle close calls without outvoting a clearly better meaning match. Keyword scores are divided by the best one, but never by less than 0.01: SQLite gives a word found in half of the passages or more a weight of 0.000001, so without that floor, a match on only such words would still count as a full keyword match. Reciprocal rank fusion was tried first, but it let any passage that shared a word with the question beat the best meaning match, and it pushed correct answers down on plain-language questions. The score shown next to each passage is still the cosine similarity.
@@ -454,7 +457,7 @@ src/DocsRagMcp/
   Resources/DocsResources.cs  indexed files as MCP resources
   Indexing/DocumentIndexer.cs folder sync: hash, read, chunk, embed, store
   Indexing/PathGuard.cs       allowed-folder checks
-  Ingestion/DocumentReader*.cs Markdown, text, HTML, WebVTT/SRT transcripts, Word, OpenDocument Text, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV and PDF reading
+  Ingestion/DocumentReader*.cs Markdown, LaTeX, text, HTML, WebVTT/SRT transcripts, Word, Rich Text Format, OpenDocument Text, OpenDocument Presentation, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV and PDF reading
   Ingestion/TextChunker.cs    chunking with overlap
   Storage/ChunkStore.cs       SQLite storage, vector and keyword search, rank fusion
   Storage/KeywordQuery.cs     turns a question into a safe FTS5 query
@@ -478,8 +481,8 @@ Thanks to everyone who has contributed:
 - [@SACHHH05](https://github.com/SACHHH05): the Jina reranking example (#22)
 - [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21), its lists and tables (#38), the EPUB reader (#44), the Jupyter notebook reader (#51), the Org mode reader (#62), and PowerPoint tables (#61) and speaker notes (#63)
 - [@Christiansada](https://github.com/Christiansada): the PowerPoint reader (#43)
-- [@saurabhbhoir456](https://github.com/saurabhbhoir456): `list_sources` by folder (#71), EPUB chapter names from the table of contents (#72) and the Excel reader (#83)
-- [@AnkitPorwal04](https://github.com/AnkitPorwal04): EPUB chapter names from the EPUB 2 table of contents (#77) and MDX cleanup (#103)
+- [@saurabhbhoir456](https://github.com/saurabhbhoir456): `list_sources` by folder (#71), EPUB chapter names from the table of contents (#72), the Excel reader (#83), the Rich Text Format reader (#70), the LaTeX reader (#84), the OpenDocument Presentation reader (#85) and the `index_folder` dry run (#86)
+- [@AnkitPorwal04](https://github.com/AnkitPorwal04): EPUB chapter names from the EPUB 2 table of contents (#77), MDX cleanup (#103) and PDF section names from bookmarks (#108)
 - [@Rewaskc02-lang](https://github.com/Rewaskc02-lang): the CSV and TSV reader (#96)
 - [@Anilduz](https://github.com/Anilduz): the WebVTT and SRT transcript reader (#97) and the OpenDocument Spreadsheet reader (#104)
 - [@sultanofficial717](https://github.com/sultanofficial717): YouTube captions without repeated lines (#102)

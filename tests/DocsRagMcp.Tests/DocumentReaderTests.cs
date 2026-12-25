@@ -2,6 +2,8 @@ using DocsRagMcp.Ingestion;
 using UglyToad.PdfPig.Content;
 using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Outline;
+using UglyToad.PdfPig.Outline.Destinations;
 using UglyToad.PdfPig.Writer;
 
 namespace DocsRagMcp.Tests;
@@ -237,6 +239,61 @@ public class DocumentReaderTests
         Assert.Contains("*bold* text\n**** Details", parts[1].Text);
     }
 
+    [Fact]
+    public void Latex_sections_split_and_title_names_the_preamble()
+    {
+        var parts = DocumentReader.SplitLatex("""
+            \documentclass{article}
+            \usepackage{amsmath}
+            \title{Caching in practice}
+            \begin{document}
+            \maketitle
+            We measured three caches. % a comment, not text
+            \section{Setup}
+            The tests ran on two machines.
+            \subsection*{Hardware}
+            Each had 16 GB of memory, so 50\% of it was free.
+            \end{document}
+            """);
+
+        Assert.Equal(["Caching in practice", "Setup", "Hardware"], parts.Select(part => part.Location));
+        Assert.Equal("We measured three caches.", parts[0].Text);
+        Assert.Equal("Setup\nThe tests ran on two machines.", parts[1].Text);
+        Assert.Equal("Hardware\nEach had 16 GB of memory, so 50\\% of it was free.", parts[2].Text);
+    }
+
+    [Fact]
+    public void Latex_comments_go_but_escaped_percent_and_nested_title_braces_stay()
+    {
+        var parts = DocumentReader.SplitLatex("""
+            \begin{document}
+            Keep 50\% of it. % drop this
+            % \section{Commented out}
+            \section{The \emph{fast} path}
+            Body.
+            \end{document}
+            """);
+
+        Assert.Equal("Keep 50\\% of it.", parts[0].Text);
+        Assert.Equal(["The \\emph{fast} path"], parts.Skip(1).Select(part => part.Location));
+        Assert.Equal("The \\emph{fast} path\nBody.", parts[1].Text);
+    }
+
+    [Fact]
+    public void Latex_without_a_document_environment_reads_from_the_start()
+    {
+        var parts = DocumentReader.SplitLatex("""
+            \chapter{Intro}
+            First.
+            \subsection{More}
+            Second.
+            """);
+
+        Assert.Equal(["Intro", "More"], parts.Select(part => part.Location));
+        Assert.Equal("Intro\nFirst.", parts[0].Text);
+        Assert.Equal("More\nSecond.", parts[1].Text);
+    }
+
     [Theory]
     [InlineData("src csharp", "example", "src")]
     [InlineData("example", "src", "example")]
@@ -423,6 +480,51 @@ public class DocumentReaderTests
         Assert.Contains("Refunds take five business days.", parts[1].Text);
     }
 
+    [Fact]
+    public void Pdf_page_locations_follow_the_bookmarks()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("outline.pdf");
+
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        for (var number = 1; number <= 7; number++)
+        {
+            var page = builder.AddPage(PageSize.A4);
+            if (number != 6)
+            {
+                page.AddText($"Text on page {number}.", 12, new PdfPoint(25, 700), font);
+            }
+        }
+
+        builder.Bookmarks = new Bookmarks([
+            new UriBookmarkNode("External site", 0, "https://example.com/", []),
+            Bookmark("Introduction", 2),
+            Bookmark("Background", 2),
+            Bookmark("Results", 4, [Bookmark("Details", 4, level: 1)]),
+            Bookmark("Appendix", 6),
+        ]);
+        File.WriteAllBytes(path, builder.Build());
+
+        var parts = DocumentReader.Read(path);
+
+        Assert.Equal([
+            "page 1",
+            "Introduction (page 2)",
+            "Background (page 3)",
+            "Background (page 4)",
+            "Details (page 5)",
+            "Appendix (page 7)",
+        ], parts.Select(part => part.Location));
+        Assert.Equal(["Text on page 1.", "Text on page 2.", "Text on page 3.",
+            "Text on page 4.", "Text on page 5.", "Text on page 7."], parts.Select(part => part.Text));
+
+        static DocumentBookmarkNode Bookmark(string title, int page,
+            IReadOnlyList<BookmarkNode>? children = null, int level = 0) =>
+            new(title, level, new ExplicitDestination(page, ExplicitDestinationType.FitPage,
+                ExplicitDestinationCoordinates.Empty), children ?? []);
+    }
+
     [Theory]
     [InlineData("guide.md", true)]
     [InlineData("REPORT.PDF", true)]
@@ -435,5 +537,48 @@ public class DocumentReaderTests
     public void Supported_file_types(string fileName, bool supported)
     {
         Assert.Equal(supported, DocumentReader.IsSupported(fileName));
+    }
+
+    [Fact]
+    public void Latex_heading_keeps_text_on_its_line_and_skips_a_short_title()
+    {
+        var parts = DocumentReader.SplitLatex("""
+            \section[Training]{Training the model}
+            The model was trained twice.
+            \subsection{Optimizer} We used the Adam optimizer.
+            \subsection*{Schedule}\label{sec:schedule}
+            Warmup first.
+            """);
+
+        Assert.Equal(["Training the model", "Optimizer", "Schedule"], parts.Select(part => part.Location));
+        Assert.Equal("Optimizer\nWe used the Adam optimizer.", parts[1].Text);
+        Assert.Equal("Schedule\n\\label{sec:schedule}\nWarmup first.", parts[2].Text);
+    }
+
+    [Fact]
+    public void Pdf_bookmark_titles_are_one_line_and_untitled_bookmarks_are_skipped()
+    {
+        using var folder = new TempFolder();
+        var path = folder.Combine("titles.pdf");
+
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        for (var number = 1; number <= 2; number++)
+        {
+            builder.AddPage(PageSize.A4).AddText($"Text on page {number}.", 12, new PdfPoint(25, 700), font);
+        }
+
+        builder.Bookmarks = new Bookmarks([
+            Bookmark("  Results\n  and discussion ", 1),
+            Bookmark(" ", 2),
+        ]);
+        File.WriteAllBytes(path, builder.Build());
+
+        Assert.Equal(["Results and discussion (page 1)", "Results and discussion (page 2)"],
+            DocumentReader.Read(path).Select(part => part.Location));
+
+        static DocumentBookmarkNode Bookmark(string title, int page) =>
+            new(title, 0, new ExplicitDestination(page, ExplicitDestinationType.FitPage,
+                ExplicitDestinationCoordinates.Empty), []);
     }
 }

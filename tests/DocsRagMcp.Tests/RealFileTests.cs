@@ -54,7 +54,7 @@ public sealed class RealFileTests
     {
         var part = Assert.Single(DocumentReader.Read(Fixture("travel-policy.pdf")));
 
-        Assert.Equal("page 1", part.Location);
+        Assert.Equal("Travel policy (page 1)", part.Location);
         Assert.Contains("Paris €180", part.Text);
         Assert.Contains("Keep every receipt for ninety days.", part.Text);
         Assert.Contains(Approval, part.Text);
