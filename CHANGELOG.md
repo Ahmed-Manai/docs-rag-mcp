@@ -2,9 +2,9 @@
 
 ## Unreleased
 
+- A PDF page that starts with a new section is named after that section, instead of the section that ended on the page before. The bookmark has to point to its heading, as it does in PDFs from LibreOffice and LaTeX. PDFs that are already indexed are read again after upgrading
 - `samples/handbook` has a PDF, `security-policy.pdf`, and the demo at the top of the README finds an answer in it
 - The README says how long indexing takes, measured on the 1,005 files of the C# guide
-- A PDF page that starts with a new section is named after that section, instead of the section that ended on the page before. The bookmark has to point to its heading, as it does in PDFs from LibreOffice and LaTeX. PDFs that are already indexed are read again after upgrading
 
 ## 0.26.0 - 2026-12-25
 
