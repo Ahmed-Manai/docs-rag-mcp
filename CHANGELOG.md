@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A PDF page that starts with a new section is named after that section, instead of the section that ended on the page before. The bookmark has to point to its heading, as it does in PDFs from LibreOffice, Word and LaTeX. PDFs that are already indexed are read again after upgrading
+
 ## 0.26.0 - 2026-12-25
 
 - When a release improves how a format is read, files of that format that are already in the index are read again on the next `index_folder` or when the server starts, even if they didn't change. Files of other formats are left alone, so they aren't embedded again. PDFs indexed before 0.25.0 are the first: they get their section names without having to be removed and indexed again. A dry run counts them as updated
