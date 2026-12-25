@@ -18,6 +18,17 @@ public sealed record IndexReport(
 
 public sealed record RemoveReport(IReadOnlyList<string> Files, IReadOnlyList<string> Folders);
 
+/// <summary>What an index run would change, without reading, embedding or storing anything.</summary>
+public sealed record DryRunReport(
+    string Folder,
+    int Added,
+    int Updated,
+    int Unchanged,
+    int Removed,
+    long BytesToRead,
+    IReadOnlyList<string> FilesToRead,
+    IReadOnlyList<string> Failed);
+
 /// <summary>
 /// Keeps the index in sync with a folder: new and changed files are read, chunked and embedded,
 /// unchanged files are skipped by content hash, and deleted files are removed.
@@ -61,6 +72,53 @@ public sealed class DocumentIndexer(
     /// </summary>
     public Task<IndexReport?> SyncFolderAsync(string folder, CancellationToken cancellationToken = default) =>
         IndexAsync(folder, onlyIfRemembered: true, cancellationToken);
+
+    /// <summary>
+    /// What <see cref="IndexFolderAsync"/> would do, without reading files into the index, embedding,
+    /// storing or starting to watch: files are compared by content hash, and the report has the
+    /// counts, the total size of the files that would be read, and up to 50 of them.
+    /// </summary>
+    public async Task<DryRunReport> DryRunFolderAsync(string folder, CancellationToken cancellationToken = default)
+    {
+        const int listLimit = 50;
+        var root = pathGuard.ResolveFolder(folder);
+
+        int added = 0, updated = 0, unchanged = 0;
+        long bytes = 0;
+        var toRead = new List<string>();
+        var failed = new List<string>();
+        var found = new HashSet<string>(PathUtils.Comparer);
+
+        foreach (var file in EnumerateDocuments(root))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            found.Add(file);
+
+            try
+            {
+                var hash = await HashFileAsync(file, cancellationToken);
+                var previous = await store.GetContentHashAsync(file, cancellationToken);
+                if (previous == hash)
+                {
+                    unchanged++;
+                    continue;
+                }
+
+                if (previous is null) added++; else updated++;
+                bytes += new FileInfo(file).Length;
+                if (toRead.Count < listLimit) toRead.Add(file);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Skipping {File}", file);
+                failed.Add($"{file}: {ex.Message}");
+            }
+        }
+
+        var removed = (await store.ListSourcePathsAsync(cancellationToken))
+            .Count(path => PathUtils.IsSameOrUnder(path, root) && !found.Contains(path));
+        return new DryRunReport(root, added, updated, unchanged, removed, bytes, toRead, failed);
+    }
 
     /// <summary>Removes a file, or a folder with every file inside it, from the index.</summary>
     public async Task<RemoveReport> RemoveAsync(string pathOrFolder, CancellationToken cancellationToken = default)
