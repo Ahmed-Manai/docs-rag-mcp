@@ -19,7 +19,7 @@ An [MCP](https://modelcontextprotocol.io) server, written in C#, that lets Claud
 
 Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, LaTeX, Jupyter notebooks, text, HTML, Word, OpenDocument Text, OpenDocument Presentations, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV, WebVTT/SRT transcripts, Rich Text Format or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
 
-![A terminal runs samples/smoke.cs: index_folder indexes the sample handbook, then search_docs answers "Can I spend a month working from Spain?" with the "Working from another country" section of remote-work.md](assets/demo.gif)
+![A terminal runs samples/smoke.cs: index_folder indexes the sample handbook, then search_docs answers "I left my work phone in a taxi. Who do I call?" with page 2 of security-policy.pdf, named after its section "Lost or stolen devices"](assets/demo.gif)
 
 <sub>The two calls an assistant makes, run from a terminal with <code>samples/smoke.cs</code> and Ollama. In Claude, Copilot or Cursor, the assistant makes them for you and answers from the passages.</sub>
 
@@ -173,7 +173,7 @@ Now ask your assistant: *"Index my notes in /path/to/your/notes"*, then ask ques
 
 ### Try it on the sample handbook
 
-No documents at hand? The repository comes with a short employee handbook:
+No documents at hand? The repository comes with a short employee handbook, three Markdown files and a PDF:
 
 ```bash
 git clone https://github.com/Ahmed-Manai/docs-rag-mcp.git
@@ -184,7 +184,7 @@ Allow `docs-rag-mcp/samples/handbook` in `DOCSRAG_ALLOWED_PATHS`, then ask your 
 1. *"Index the folder /path/to/docs-rag-mcp/samples/handbook"*
 2. *"Can I spend a month working from Spain?"*
 
-It answers from the "Working from another country" section of `remote-work.md`, as in the [example](#example) above.
+It answers from the "Working from another country" section of `remote-work.md`, as in the [example](#example) above. Ask *"I left my work phone in a taxi. Who do I call?"* and it answers from page 2 of `security-policy.pdf`, which the PDF's bookmarks name "Lost or stolen devices".
 
 ## Tools
 
@@ -347,6 +347,17 @@ The article [I built a local RAG server for Claude and Copilot in C#. Here is wh
 - **Exact cosine search, with the vectors in memory.** Vectors are stored as blobs in SQLite and compared with `TensorPrimitives.CosineSimilarity`, which uses SIMD, so no native vector extension is needed. Reading the blobs back from SQLite was about two thirds of a search's time, so the server keeps a copy in one array, read in the background as it starts and again after the index changes. A generation number in the index file, bumped by every write, tells when the copy is out of date, also when another server process changed the file. On 100,000 chunks (768 dimensions, about 290 MB in memory), a search by meaning takes about 35 ms instead of 245 ms. Exact search stays fast well beyond personal and team document sets, so an approximate vector index is only on the roadmap for much larger ones. The measurements are in [#56](https://github.com/Ahmed-Manai/docs-rag-mcp/issues/56), and `samples/bench/search-bench.cs` repeats them.
 - **Hybrid ranking.** Embeddings are good at meaning but can miss exact terms: in testing, "require a login" matched a page about *logging*. Each chunk is therefore also indexed with SQLite's built-in FTS5 full-text search (porter stemming, headings weighted twice as much as body text). A search scores the candidates both ways, scales both scores to 0..1 and blends them 90% meaning, 10% keywords. Keywords settle close calls without outvoting a clearly better meaning match. Keyword scores are divided by the best one, but never by less than 0.01: SQLite gives a word found in half of the passages or more a weight of 0.000001, so without that floor, a match on only such words would still count as a full keyword match. Reciprocal rank fusion was tried first, but it let any passage that shared a word with the question beat the best meaning match, and it pushed correct answers down on plain-language questions. The score shown next to each passage is still the cosine similarity.
 - **Reranking is an optional last step.** A cross-encoder judges relevance better than embeddings but has to read every passage with the question, so it only reorders the best candidates (20 by default) after the normal ranking, and it sees the same file name and heading as the embedding model. It is reached over HTTP with the `/rerank` request that Cohere, Jina, llama.cpp, vLLM and others share, so it runs locally or as a service without adding a model runtime to the server: ONNX Runtime would add tens of megabytes of native libraries for each platform plus a tokenizer, and asking a chat model to rank passages is slower and less consistent than a model trained for it. The reranker's scores only decide the order; the score shown stays the cosine similarity, so it reads the same with and without reranking. Any failure keeps the normal order.
+- **Embedding is where indexing time goes.** Measured on the C# guide from [dotnet/docs](https://github.com/dotnet/docs/tree/main/docs/csharp) (1,005 Markdown files, 4.9 million characters, 6,699 passages) with Ollama and `nomic-embed-text` on a cloud machine with 4 vCPUs and no GPU:
+
+  | Step | Time |
+  |---|---|
+  | Reading, hashing and splitting every file | 0.4 s |
+  | First `index_folder`, with embedding | 39 min (2.9 passages a second) |
+  | `index_folder` again, nothing changed | 0.2 s |
+  | Server start on the finished index (35 MB) | 1.3 s |
+  | `search_docs`, including embedding the question | 50 to 80 ms |
+
+  The server added less than 10% to the time Ollama took to embed the same passages on its own. Sending 1, 4 or 32 passages per request made no difference on a CPU, and 2 vCPUs were about half as fast as 4, so a GPU or a hosted model is what makes the first index faster. Only the first index is slow: after that, only changed files are embedded again.
 - **Content hashes make re-indexing cheap.** Each file's SHA-256 is stored, so running `index_folder` again only calls the embedding model for files that changed.
 - **Watching reuses the same sync.** Indexed folders are stored in the index and watched with `FileSystemWatcher`. Events only say *that* something changed: they arrive in bursts, can be lost when too many come at once, and differ between Windows, macOS and Linux. So instead of handling events one by one, the watcher waits until the folder has been quiet for 2 seconds and then runs the normal sync, which uses the content hashes to re-embed only what changed. When the server starts, it runs that sync once per folder to catch up on changes made while it was stopped. Changes in hidden and skipped folders, and to the index file itself, are ignored.
 - **Provider-agnostic.** The server depends only on `IEmbeddingGenerator` from [Microsoft.Extensions.AI](https://learn.microsoft.com/dotnet/ai/microsoft-extensions-ai). Supporting another provider means changing one factory class.
@@ -444,7 +455,7 @@ Many real questions are short and reuse the docs' own terms, such as "Subscribe 
 
 **Questions with no answer.** `search_docs` always returns the nearest passages, even when the documents don't answer the question. The questions without an answer check whether a score cutoff could tell those cases apart, and it can't. The best passage for "Can I write my MCP server in F#?" scores 0.70, more than the median answerable SDK question (0.64). With hybrid search, a cutoff low enough to keep a result for every answerable question would catch only 1 of the 5 SDK questions without an answer, and 2 of the 6 for the handbook. So `search_docs` has no cutoff, and the assistant that reads the passages decides whether they answer the question.
 
-The gap between the best passage and the best passage from another page does better on the handbook: every answerable question has a gap of at least 0.06, and 5 of the 6 questions without an answer stay below that. On the SDK docs it doesn't help, because many pages cover overlapping topics: the median gap is 0.04 for answerable questions and the same for the others, and none of the questions without an answer stays below every answerable one. A gap cutoff could work for documents with clearly separate topics, but not as a default.
+The gap between the best passage and the best passage from another page did better on the handbook, as long as it had only its three Markdown files: every answerable question had a gap of at least 0.06, and 5 of the 6 questions without an answer stayed below that. Adding `security-policy.pdf` was enough to change that. "Who can I ask the questions I don't want to ask my boss?" still finds "Your buddy" first, but page 1 of the security policy comes within 0.02, and only 3 of the 6 questions without an answer stay below that. On the SDK docs it doesn't help, because many pages cover overlapping topics: the median gap is 0.04 for answerable questions and the same for the others, and none of the questions without an answer stays below every answerable one. A gap cutoff could work for documents with clearly separate topics, but not as a default.
 
 ### Measuring your own documents
 
