@@ -4,6 +4,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
+using UglyToad.PdfPig.Outline;
 
 namespace DocsRagMcp.Ingestion;
 
@@ -750,13 +751,30 @@ public static partial class DocumentReader
     {
         using var document = PdfDocument.Open(path);
         var parts = new List<DocumentPart>();
+        var sections = document.TryGetBookmarks(out var bookmarks)
+            ? bookmarks.GetNodes().OfType<DocumentBookmarkNode>().OrderBy(node => node.PageNumber).ToArray()
+            : [];
+        var next = 0;
+        DocumentBookmarkNode? previous = null;
 
         foreach (var page in document.GetPages())
         {
+            // Carry the last section from an earlier page forward. Only if there is no earlier
+            // section do we choose the first bookmark on this page (there may be several).
+            while (next < sections.Length && sections[next].PageNumber < page.Number)
+            {
+                previous = sections[next++];
+            }
+
+            var section = previous ?? (next < sections.Length && sections[next].PageNumber == page.Number
+                ? sections[next]
+                : null);
+            var location = section is null ? $"page {page.Number}" : $"{section.Title} (page {page.Number})";
+
             var text = ContentOrderTextExtractor.GetText(page).Trim();
             if (text.Length > 0)
             {
-                parts.Add(new DocumentPart(text, $"page {page.Number}"));
+                parts.Add(new DocumentPart(text, location));
             }
         }
 
