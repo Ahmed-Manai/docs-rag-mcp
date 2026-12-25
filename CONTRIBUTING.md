@@ -47,6 +47,25 @@ dotnet run samples/eval/eval.cs -- samples/eval/handbook.json . --details
 
 If your change improves search, you can raise the minimums in `.github/workflows/search-quality.yml`. If it lowers a result on purpose, say why in the pull request.
 
+## Testing a reader on real files
+
+Tests check what you expect a file to look like, and real files often look different. Every reader merged so far had a gap that only showed up on a file someone else wrote: TextEdit's line breaks in RTF, text in grouped shapes in Impress, a sentence on the same line as a LaTeX heading. Before you open a pull request that changes a reader, run it on a few real files:
+
+```bash
+dotnet run samples/read.cs -- path/to/file.rtf path/to/folder
+```
+
+It prints the parts each file is split into, what each part is named and its text, and needs no embedding model. Read the output, not just the number of parts: look for text that is missing, repeated, run together or full of markup.
+
+Where to find real files:
+
+- **Files written by the tools people use.** LibreOffice converts between most formats from the command line, for example `soffice --headless --convert-to rtf travel-policy.docx`. If you have Word, Google Docs or a macOS app, try their files too: each writer has its own habits.
+- **Other projects' test files.** Apache POI keeps hundreds of real Office files from its bug reports in [`test-data`](https://github.com/apache/poi/tree/trunk/test-data), and the Python package webvtt-py ships sample subtitles.
+- **Public documents.** arXiv serves both the PDF and the LaTeX source of each paper (`https://arxiv.org/e-print/1706.03762`), and many documentation sites are on GitHub as Markdown or MDX.
+- **GitHub code search** finds files by extension, for example `extension:rtf`. Files kept in Git LFS download from `media.githubusercontent.com` instead of `raw.githubusercontent.com`.
+
+Say in the pull request which files you tried. Don't commit files you didn't write unless their license allows it: when a real file shows a problem, a small file you write yourself with the same structure makes the better test.
+
 ## When main moves on
 
 Other pull requests may be merged while yours is open, and a release changes `CHANGELOG.md` and the version, so your branch can end up in conflict with `main`. That's expected and not your fault.

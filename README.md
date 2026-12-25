@@ -366,6 +366,12 @@ To check everything against a real model (Ollama by default):
 dotnet run samples/smoke.cs -- "How much can I spend on a hotel in Paris?"
 ```
 
+To see how a file is split and what each passage is named, without an embedding model:
+
+```bash
+dotnet run samples/read.cs -- path/to/report.pdf
+```
+
 ### Measuring search quality
 
 `samples/eval/` holds five sets of questions with known answers. The evaluation indexes the documents once and asks every question in both search modes, for 20 passages each time:
