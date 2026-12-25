@@ -74,4 +74,30 @@ public sealed class DocumentIndexerTests : IDisposable
 
         Assert.StartsWith("guide.md > Setup\n\n", Assert.Single(_server.Embeddings.Inputs));
     }
+
+    [Fact]
+    public async Task Every_chunk_of_a_long_sheet_starts_with_its_column_names()
+    {
+        Workbook.Write(_server.Docs.Combine("prices.xlsx"), "Prices",
+            [["Plan", "Region", "Price per seat"], .. Enumerable.Range(1, 200).Select(i => new[] { $"Plan {i}", $"Region {i}", $"{i}" })]);
+
+        await _server.Indexer.IndexFolderAsync(_server.Docs.Path);
+
+        Assert.True(_server.Embeddings.Inputs.Count > 1);
+        Assert.All(_server.Embeddings.Inputs, input =>
+            Assert.StartsWith("prices.xlsx > Sheet: Prices\n\nPlan | Region | Price per seat\n", input));
+    }
+
+    [Fact]
+    public async Task Every_chunk_of_a_long_csv_starts_with_its_column_names()
+    {
+        File.WriteAllLines(_server.Docs.Combine("prices.csv"),
+            ["Plan,Region,Price per seat", .. Enumerable.Range(1, 200).Select(i => $"Plan {i},Region {i},{i}")]);
+
+        await _server.Indexer.IndexFolderAsync(_server.Docs.Path);
+
+        Assert.True(_server.Embeddings.Inputs.Count > 1);
+        Assert.All(_server.Embeddings.Inputs, input =>
+            Assert.StartsWith("prices.csv\n\nPlan | Region | Price per seat\n", input));
+    }
 }

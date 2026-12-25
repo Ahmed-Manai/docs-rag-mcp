@@ -78,6 +78,62 @@ public sealed partial class TextChunker
         return chunks;
     }
 
+    /// <summary>
+    /// Splits a table read one row per line. Chunks break between rows, never inside one,
+    /// and each starts with <paramref name="header"/>, so a row far down a sheet still comes
+    /// with its column names. Rows don't overlap between chunks: each row stands on its own.
+    /// A row too long for one chunk is split between words, and a header longer than half a
+    /// chunk isn't repeated, because it would leave too little room for rows.
+    /// </summary>
+    public IReadOnlyList<string> SplitRows(string text, string header)
+    {
+        text = text.ReplaceLineEndings("\n").Trim();
+        header = header.Trim();
+        if (text.Length <= _maxChars || header.Length == 0 || header.Length > _maxChars / 2)
+        {
+            return Split(text);
+        }
+
+        var rows = text.Split('\n').Select(row => row.Trim()).Where(row => row.Length > 0).ToList();
+        if (rows.Count > 0 && rows[0] == header)
+        {
+            rows.RemoveAt(0);
+        }
+
+        var chunks = new List<string>();
+        var current = new StringBuilder(header);
+
+        foreach (var row in rows)
+        {
+            if (header.Length + 1 + row.Length > _maxChars)
+            {
+                Flush();
+                chunks.AddRange(SplitAtWords(row));
+                continue;
+            }
+
+            if (current.Length + 1 + row.Length > _maxChars)
+            {
+                Flush();
+            }
+
+            current.Append('\n').Append(row);
+        }
+
+        Flush();
+        return chunks;
+
+        void Flush()
+        {
+            if (current.Length > header.Length)
+            {
+                chunks.Add(current.ToString());
+            }
+
+            current.Clear().Append(header);
+        }
+    }
+
     private IEnumerable<string> SplitAtWords(string paragraph)
     {
         var start = 0;

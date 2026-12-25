@@ -8,7 +8,13 @@ using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 namespace DocsRagMcp.Ingestion;
 
 /// <summary>A piece of a document, with a readable location such as a Markdown heading or a PDF page.</summary>
-public sealed record DocumentPart(string Text, string? Location);
+/// <param name="Text">The part's text.</param>
+/// <param name="Location">Where the part is in its file, such as a heading, slide or sheet.</param>
+/// <param name="RepeatedHeader">
+/// For a table read one row per line, its first line (the column names). It is repeated at
+/// the top of every chunk of the part, so rows far down a sheet keep their meaning.
+/// </param>
+public sealed record DocumentPart(string Text, string? Location, string? RepeatedHeader = null);
 
 /// <summary>Turns supported documents into text parts that keep track of where they came from.</summary>
 public static partial class DocumentReader
@@ -31,8 +37,14 @@ public static partial class DocumentReader
     private static readonly HashSet<string> HtmlExtensions =
         new(StringComparer.OrdinalIgnoreCase) { ".html", ".htm" };
 
+    private static readonly HashSet<string> WebVttExtensions =
+        new(StringComparer.OrdinalIgnoreCase) { ".vtt" };
+
+    private static readonly HashSet<string> SrtExtensions =
+        new(StringComparer.OrdinalIgnoreCase) { ".srt" };
+
     public static IReadOnlyCollection<string> SupportedExtensions { get; } =
-        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, ".docx", ".odt", ".epub", ".ipynb", ".pptx", ".pdf", ".rtf"];
+        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, .. WebVttExtensions, .. SrtExtensions, ".docx", ".odt", ".ods", ".epub", ".ipynb", ".pptx", ".xlsx", ".csv", ".tsv", ".pdf", ".rtf"];
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
@@ -61,10 +73,22 @@ public static partial class DocumentReader
             return ReadPowerPoint(stream);
         }
 
+        if (extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+        {
+            using var stream = File.OpenRead(path);
+            return ReadExcel(stream);
+        }
+
         if (extension.Equals(".odt", StringComparison.OrdinalIgnoreCase))
         {
             using var stream = File.OpenRead(path);
             return ReadOdt(stream);
+        }
+
+        if (extension.Equals(".ods", StringComparison.OrdinalIgnoreCase))
+        {
+            using var stream = File.OpenRead(path);
+            return ReadOds(stream);
         }
 
         if (extension.Equals(".epub", StringComparison.OrdinalIgnoreCase))
@@ -92,6 +116,16 @@ public static partial class DocumentReader
         }
 
         var text = File.ReadAllText(path);
+        if (extension.Equals(".tsv", StringComparison.OrdinalIgnoreCase))
+        {
+            return SplitCsv(text, '\t');
+        }
+
+        if (extension.Equals(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            return SplitCsv(text, DetectCsvSeparator(text));
+        }
+
         if (RestructuredTextExtensions.Contains(extension))
         {
             return SplitRestructuredText(text);
@@ -105,6 +139,21 @@ public static partial class DocumentReader
         if (OrgExtensions.Contains(extension))
         {
             return SplitOrg(text);
+        }
+
+        if (WebVttExtensions.Contains(extension))
+        {
+            return SplitWebVtt(text);
+        }
+
+        if (SrtExtensions.Contains(extension))
+        {
+            return SplitSrt(text);
+        }
+
+        if (extension.Equals(".mdx", StringComparison.OrdinalIgnoreCase))
+        {
+            return SplitMdx(text);
         }
 
         return MarkdownExtensions.Contains(extension)
@@ -568,7 +617,21 @@ public static partial class DocumentReader
                         Walk(element, preformatted);
                         current.Append('\n');
                         break;
-                    case "tr" or "dt" or "dd":
+                    case "tr":
+                        // One row per line, cells joined like the Word, OpenDocument, PowerPoint and Excel
+                        // readers write them. A cell's paragraphs stay on its row.
+                        var cells = element.Children
+                            .Where(cell => cell.LocalName is "td" or "th" && !IsSkipped(cell))
+                            .Select(HtmlCellText)
+                            .ToList();
+                        if (cells.Any(cell => cell.Length > 0))
+                        {
+                            StartLine();
+                            current.Append(string.Join(" | ", cells)).Append('\n');
+                        }
+
+                        break;
+                    case "dt" or "dd":
                         StartLine();
                         Walk(element, preformatted);
                         current.Append('\n');
@@ -618,6 +681,33 @@ public static partial class DocumentReader
             if (text.Length > 0 && text != heading)
             {
                 parts.Add(new DocumentPart(text, heading));
+            }
+        }
+    }
+
+    // A table cell's text on one line: paragraphs and other blocks inside it are separated by a space,
+    // and hidden elements are left out, as in the rest of the page.
+    private static string HtmlCellText(IElement cell)
+    {
+        var text = new StringBuilder();
+        Append(cell);
+        return Collapse(text.ToString());
+
+        void Append(INode node)
+        {
+            foreach (var child in node.ChildNodes)
+            {
+                if (child is IText textNode)
+                {
+                    text.Append(textNode.Data);
+                }
+                else if (child is IElement element && !IsSkipped(element))
+                {
+                    var separate = element.LocalName is "br" or "li" or "tr" or "td" or "th" || BlockElements.Contains(element.LocalName);
+                    if (separate) text.Append(' ');
+                    Append(element);
+                    if (separate) text.Append(' ');
+                }
             }
         }
     }
