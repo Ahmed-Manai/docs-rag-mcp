@@ -17,7 +17,7 @@
 
 An [MCP](https://modelcontextprotocol.io) server, written in C#, that lets Claude, GitHub Copilot, Cursor and other AI assistants search **your own documents** with retrieval-augmented generation (RAG).
 
-Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter notebooks, text, HTML, Word, OpenDocument Text, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV, WebVTT/SRT transcripts or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
+Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter notebooks, text, HTML, Word, OpenDocument Text, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV, WebVTT/SRT transcripts, Rich Text Format or PDF files. It splits them into passages, turns each passage into an embedding, and stores everything in a local SQLite file. When you ask your assistant a question, it calls `search_docs`, gets back the most relevant passages with their file and section, and answers from them.
 
 ![A terminal runs samples/smoke.cs: index_folder indexes the sample handbook, then search_docs answers "Can I spend a month working from Spain?" with the "Working from another country" section of remote-work.md](assets/demo.gif)
 
@@ -69,7 +69,7 @@ Neither "Spain" nor "month" appears in the document. The search matches on meani
 ```mermaid
 flowchart LR
     A[AI assistant<br/>Claude, Copilot, Cursor] -- MCP over stdio --> B[docs-rag-mcp]
-    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .org / .txt / .html / .vtt / .srt / .docx / .odt / .ods / .epub / .pptx / .xlsx / .csv / .tsv / .pdf<br/>split by heading, slide or page<br/>chunk with overlap]
+    B -- index_folder --> C[Read .md / .ipynb / .rst / .adoc / .org / .txt / .html / .vtt / .srt / .docx / .odt / .ods / .epub / .pptx / .xlsx / .csv / .tsv / .pdf / .rtf<br/>split by heading, slide or page<br/>chunk with overlap]
     C --> D[Embedding model<br/>Ollama, OpenAI, Azure OpenAI]
     D --> E[(SQLite<br/>chunks + vectors)]
     B -- search_docs --> D

@@ -4,6 +4,7 @@
 
 - PDF passages use section names from the document's bookmarks when available, retaining page numbers. PDFs without bookmarks keep their existing page labels. Already indexed PDFs keep their old locations until reindexed (#106).
 - `index_folder` takes an optional `dryRun`, which reports what would be added, updated, left unchanged or removed, the total size of the files that would be read and up to 50 of them, without indexing, embedding or watching anything (#42, by @saurabhbhoir456)
+- Rich Text Format (`.rtf`) files are indexed: text, paragraph and line breaks, tabs and Unicode escapes are read, while font, colour, style, metadata and picture groups are left out (#68, #70)
 
 ## 0.24.0 - 2026-12-24
 
