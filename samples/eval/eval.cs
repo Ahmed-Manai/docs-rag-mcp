@@ -29,6 +29,12 @@
 //   git -C /tmp/csharp-sdk checkout 64cfd66b147553d8cf953f9e2a374aae96014968
 //   dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json /tmp/csharp-sdk
 //
+//   mkdir /tmp/papers
+//   curl -L -o /tmp/papers/attention.pdf https://arxiv.org/pdf/1706.03762v7
+//   curl -L -o /tmp/papers/rag.pdf https://arxiv.org/pdf/2005.11401v4
+//   curl -L -o /tmp/papers/bert.pdf https://arxiv.org/pdf/1810.04805v2
+//   dotnet run samples/eval/eval.cs -- samples/eval/arxiv-papers.json /tmp/papers
+//
 // Uses Ollama by default; set the DOCSRAG_* variables to evaluate another embedding provider.
 // When DOCSRAG_RERANK_ENDPOINT is set, hybrid search is also measured with reranking.
 //

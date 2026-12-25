@@ -1,0 +1,209 @@
+{
+  "description": "Questions about three machine learning papers, as PDFs from arXiv: 'Attention Is All You Need' (1706.03762v7) and the RAG paper (2005.11401v4) have bookmarks, BERT (1810.04805v2) has none. Each question lists the page that answers it both as 'page N' and with the section name the bookmarks give that page, so the same file measures versions with and without section names. The PDFs aren't in the repository: download them as the README shows.",
+  "source": {
+    "folder": "."
+  },
+  "questions": [
+    {
+      "question": "How many identical layers are stacked in the Transformer's encoder?",
+      "expected": [
+        "attention.pdf > page 3",
+        "attention.pdf > Model Architecture (page 3)"
+      ]
+    },
+    {
+      "question": "Why are the dot products divided by the square root of the key dimension?",
+      "expected": [
+        "attention.pdf > page 4",
+        "attention.pdf > Attention (page 4)"
+      ]
+    },
+    {
+      "question": "How many attention heads run in parallel in the base model?",
+      "expected": [
+        "attention.pdf > page 5",
+        "attention.pdf > Multi-Head Attention (page 5)"
+      ]
+    },
+    {
+      "question": "How does the Transformer know the order of the words without recurrence?",
+      "expected": [
+        "attention.pdf > page 6",
+        "attention.pdf > Embeddings and Softmax (page 6)"
+      ]
+    },
+    {
+      "question": "When is self-attention faster than a recurrent layer?",
+      "expected": [
+        "attention.pdf > page 7",
+        "attention.pdf > Why Self-Attention (page 7)"
+      ]
+    },
+    {
+      "question": "How long did it take to train the big Transformer, and on what hardware?",
+      "expected": [
+        "attention.pdf > page 7",
+        "attention.pdf > Why Self-Attention (page 7)"
+      ]
+    },
+    {
+      "question": "Which optimizer and learning rate schedule were used, with how many warmup steps?",
+      "expected": [
+        "attention.pdf > page 7",
+        "attention.pdf > Why Self-Attention (page 7)"
+      ]
+    },
+    {
+      "question": "What label smoothing value was used, and what did it do to perplexity?",
+      "expected": [
+        "attention.pdf > page 8",
+        "attention.pdf > Regularization (page 8)"
+      ]
+    },
+    {
+      "question": "What BLEU score did the big model reach on English to German translation?",
+      "expected": [
+        "attention.pdf > page 8",
+        "attention.pdf > Regularization (page 8)"
+      ]
+    },
+    {
+      "question": "How much worse is translation quality with a single attention head?",
+      "expected": [
+        "attention.pdf > page 9",
+        "attention.pdf > Model Variations (page 9)"
+      ]
+    },
+    {
+      "question": "Does the Transformer work for parsing sentence structure, not just translation?",
+      "expected": [
+        "attention.pdf > page 9",
+        "attention.pdf > Model Variations (page 9)",
+        "attention.pdf > page 10",
+        "attention.pdf > English Constituency Parsing (page 10)"
+      ]
+    },
+    {
+      "question": "What is the difference between RAG-Sequence and RAG-Token?",
+      "expected": [
+        "rag.pdf > page 3",
+        "rag.pdf > 2 Methods (page 3)"
+      ]
+    },
+    {
+      "question": "Which retriever finds the documents, and how are they encoded?",
+      "expected": [
+        "rag.pdf > page 3",
+        "rag.pdf > 2 Methods (page 3)"
+      ]
+    },
+    {
+      "question": "Is the document encoder updated during fine-tuning?",
+      "expected": [
+        "rag.pdf > page 4",
+        "rag.pdf > 2.4 Training (page 4)"
+      ]
+    },
+    {
+      "question": "How do you decode with RAG-Sequence when the likelihood doesn't split per token?",
+      "expected": [
+        "rag.pdf > page 4",
+        "rag.pdf > 2.4 Training (page 4)"
+      ]
+    },
+    {
+      "question": "Which Wikipedia dump is used as the knowledge source, and how is it split?",
+      "expected": [
+        "rag.pdf > page 4",
+        "rag.pdf > 2.4 Training (page 4)",
+        "rag.pdf > page 5",
+        "rag.pdf > 3.2 Abstractive Question Answering (page 5)"
+      ]
+    },
+    {
+      "question": "How do the RAG models compare with REALM and T5 on open-domain question answering?",
+      "expected": [
+        "rag.pdf > page 6",
+        "rag.pdf > 4.1 Open-domain Question Answering (page 6)"
+      ]
+    },
+    {
+      "question": "How accurate is RAG on FEVER fact verification compared with pipeline systems?",
+      "expected": [
+        "rag.pdf > page 6",
+        "rag.pdf > 4.1 Open-domain Question Answering (page 6)",
+        "rag.pdf > page 7",
+        "rag.pdf > 4.4 Fact Verification (page 7)"
+      ]
+    },
+    {
+      "question": "Can the model's knowledge be updated by swapping the index for an older Wikipedia?",
+      "expected": [
+        "rag.pdf > page 7",
+        "rag.pdf > 4.4 Fact Verification (page 7)"
+      ]
+    },
+    {
+      "question": "Does retrieving more documents at test time improve the results?",
+      "expected": [
+        "rag.pdf > page 8",
+        "rag.pdf > 4.5 Additional Results (page 8)"
+      ]
+    },
+    {
+      "question": "What risks to society could come from retrieval-augmented generation?",
+      "expected": [
+        "rag.pdf > page 10",
+        "rag.pdf > 6 Discussion (page 10)"
+      ]
+    },
+    {
+      "question": "What fraction of input tokens does BERT mask during pre-training?",
+      "expected": [
+        "bert.pdf > page 4"
+      ]
+    },
+    {
+      "question": "Why doesn't BERT always replace the chosen tokens with [MASK]?",
+      "expected": [
+        "bert.pdf > page 4"
+      ]
+    },
+    {
+      "question": "What is the next sentence prediction task?",
+      "expected": [
+        "bert.pdf > page 4"
+      ]
+    },
+    {
+      "question": "How is BERT's input represented with token, segment and position embeddings?",
+      "expected": [
+        "bert.pdf > page 5"
+      ]
+    },
+    {
+      "question": "How well does BERT do on SQuAD 1.1?",
+      "expected": [
+        "bert.pdf > page 6",
+        "bert.pdf > page 7"
+      ]
+    },
+    {
+      "question": "What happens when BERT is pre-trained without next sentence prediction?",
+      "expected": [
+        "bert.pdf > page 8"
+      ]
+    },
+    {
+      "question": "Can BERT be used as a feature extractor without fine-tuning, for named entity recognition?",
+      "expected": [
+        "bert.pdf > page 9"
+      ]
+    }
+  ],
+  "unanswerable": [
+    "How many parameters does GPT-3 have?",
+    "Which dataset was used to train the image encoder?",
+    "How much did it cost to run the experiments in dollars?"
+  ]
+}

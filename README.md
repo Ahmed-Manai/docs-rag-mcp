@@ -368,12 +368,13 @@ dotnet run samples/smoke.cs -- "How much can I spend on a hotel in Paris?"
 
 ### Measuring search quality
 
-`samples/eval/` holds four sets of questions with known answers. The evaluation indexes the documents once and asks every question in both search modes, for 20 passages each time:
+`samples/eval/` holds five sets of questions with known answers. The evaluation indexes the documents once and asks every question in both search modes, for 20 passages each time:
 
 - `handbook.json`: 14 employee questions about the sample handbook, each with the section that answers it, and 6 about topics the handbook doesn't cover. Most use different words from the handbook.
 - `mcp-csharp-sdk-docs.json`: 22 developer questions about the [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) documentation (30 pages, 556 chunks), each with the page that answers it, and 5 about topics the docs don't cover.
 - `mcp-csharp-sdk-real-questions.json`: 30 questions about the same docs that developers actually asked, copied word for word from the titles of the SDK's GitHub discussions and issues, typos included. Each has the page that answers it and a link to where it was asked, and 5 more real questions aren't covered by the docs.
 - `mcp-csharp-sdk-alias-guards.json`: 6 questions that use words from the [alias file](samples/eval/mcp-csharp-sdk-aliases.txt) in their other meaning, to run with and without `DOCSRAG_ALIASES`.
+- `arxiv-papers.json`: 28 questions about three machine learning papers as PDFs from arXiv, each with the page that answers it, and 3 the papers don't answer. Two of the papers have bookmarks and BERT has none, so it measures what [section names](#pdf-section-names) do for search.
 
 When `DOCSRAG_RERANK_ENDPOINT` is set, it also measures hybrid search with [reranking](#reranking).
 
@@ -384,6 +385,12 @@ git clone https://github.com/modelcontextprotocol/csharp-sdk /tmp/csharp-sdk
 git -C /tmp/csharp-sdk checkout 64cfd66b147553d8cf953f9e2a374aae96014968
 dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json /tmp/csharp-sdk --details
 dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-real-questions.json /tmp/csharp-sdk --details
+
+mkdir /tmp/papers
+curl -L -o /tmp/papers/attention.pdf https://arxiv.org/pdf/1706.03762v7
+curl -L -o /tmp/papers/rag.pdf https://arxiv.org/pdf/2005.11401v4
+curl -L -o /tmp/papers/bert.pdf https://arxiv.org/pdf/1810.04805v2
+dotnet run samples/eval/eval.cs -- samples/eval/arxiv-papers.json /tmp/papers --details
 ```
 
 The [Search quality](.github/workflows/search-quality.yml) workflow runs the handbook and written SDK questions on every pull request that changes the source, and fails if hybrid search gets fewer right than in the tables below, less one. The real questions add about 3 minutes to the check, so they run every Monday and when the workflow is started by hand.
@@ -397,6 +404,17 @@ Results with Ollama and `nomic-embed-text`, measured with 0.9.0:
 | `hybrid` + reranking | 13 of 14 | 19 of 22 | 20 of 22 | 22 of 22 | 0.91 |
 
 Keyword matching helps most when the question names the feature, such as cancellation, elicitation or completions. It can't help when the question shares no distinctive word with the answer. Reranking was measured with `bge-reranker-v2-m3` (Q4_K_M) served by llama.cpp on CPU. It helps most on the SDK docs, where many pages share the same vocabulary and the reranker can tell which one actually answers the question. On the handbook, which is already at 14 of 14, it moves one right answer from first to second place. Both sets are small, so treat these numbers as a direction, not a benchmark. Before 0.9.0, the evaluation asked for 10 passages instead of 20, and reported 18 of 22 and 0.88 with reranking.
+
+#### PDF section names
+
+Since 0.25.0, a PDF page is named after its section when the PDF has bookmarks, `Attention (page 4)` instead of `page 4`, and that name is embedded with the passage. On the arXiv papers, with Ollama and `nomic-embed-text`:
+
+| Version | Right page first (hit@1) | Right page in the top 3 | Right page in the top 20 | Mean reciprocal rank |
+|---|---|---|---|---|
+| 0.24.0, `page 4` | 15 of 28 | 18 of 28 | 28 of 28 | 0.64 |
+| 0.25.0, `Attention (page 4)` | 17 of 28 | 20 of 28 | 28 of 28 | 0.70 |
+
+Six questions about the two papers with bookmarks ranked their page higher, and none ranked it lower. The BERT questions didn't move, as expected. The biggest change was "What label smoothing value was used, and what did it do to perplexity?", whose page went from 20th to 5th once it was named `Regularization (page 8)`. With 28 questions, the 95% interval is wide (12 to 22 right first), so this shows a direction, not a size.
 
 The top 20 are the passages the reranker chooses from by default. Hybrid search has the right page among them for every SDK question, so the three that reranking still gets wrong are the reranker's own choices. For "How do I stop a tool when the user gives up waiting?", hybrid search puts the cancellation page first and the reranker moves it to fourth place. The evaluation warns when a rerank call fails or takes longer than the timeout, because the search then keeps its normal order and reranking looks worse than it is.
 
