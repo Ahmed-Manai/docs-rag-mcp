@@ -239,6 +239,61 @@ public class DocumentReaderTests
         Assert.Contains("*bold* text\n**** Details", parts[1].Text);
     }
 
+    [Fact]
+    public void Latex_sections_split_and_title_names_the_preamble()
+    {
+        var parts = DocumentReader.SplitLatex("""
+            \documentclass{article}
+            \usepackage{amsmath}
+            \title{Caching in practice}
+            \begin{document}
+            \maketitle
+            We measured three caches. % a comment, not text
+            \section{Setup}
+            The tests ran on two machines.
+            \subsection*{Hardware}
+            Each had 16 GB of memory, so 50\% of it was free.
+            \end{document}
+            """);
+
+        Assert.Equal(["Caching in practice", "Setup", "Hardware"], parts.Select(part => part.Location));
+        Assert.Equal("We measured three caches.", parts[0].Text);
+        Assert.Equal("Setup\nThe tests ran on two machines.", parts[1].Text);
+        Assert.Equal("Hardware\nEach had 16 GB of memory, so 50\\% of it was free.", parts[2].Text);
+    }
+
+    [Fact]
+    public void Latex_comments_go_but_escaped_percent_and_nested_title_braces_stay()
+    {
+        var parts = DocumentReader.SplitLatex("""
+            \begin{document}
+            Keep 50\% of it. % drop this
+            % \section{Commented out}
+            \section{The \emph{fast} path}
+            Body.
+            \end{document}
+            """);
+
+        Assert.Equal("Keep 50\\% of it.", parts[0].Text);
+        Assert.Equal(["The \\emph{fast} path"], parts.Skip(1).Select(part => part.Location));
+        Assert.Equal("The \\emph{fast} path\nBody.", parts[1].Text);
+    }
+
+    [Fact]
+    public void Latex_without_a_document_environment_reads_from_the_start()
+    {
+        var parts = DocumentReader.SplitLatex("""
+            \chapter{Intro}
+            First.
+            \subsection{More}
+            Second.
+            """);
+
+        Assert.Equal(["Intro", "More"], parts.Select(part => part.Location));
+        Assert.Equal("Intro\nFirst.", parts[0].Text);
+        Assert.Equal("More\nSecond.", parts[1].Text);
+    }
+
     [Theory]
     [InlineData("src csharp", "example", "src")]
     [InlineData("example", "src", "example")]
