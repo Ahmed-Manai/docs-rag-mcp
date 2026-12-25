@@ -36,6 +36,7 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, Jupyter 
 - **Reads Jupyter notebooks**: Markdown headings name sections, code cells stay with the surrounding text, and cell outputs are skipped
 - **Reads EPUB books**: XHTML chapters follow the book’s reading order and are split at headings, and text before a chapter's first heading is named from the book's table of contents (EPUB 3 or EPUB 2)
 - **Reads OpenDocument Text documents**: `.odt` files are split at outline levels 1 to 3, with lists and tables kept readable
+- **Reads OpenDocument Presentations**: `.odp` files are indexed slide by slide, cited as `Slide 3: Title`, with tables read row by row and speaker notes after the slide they belong to
 - **Reads OpenDocument Spreadsheets**: `.ods` files are indexed one part per sheet, cited as `Sheet: name`, with one row per line and non-empty cells joined by ` | `; hidden sheets are skipped, and a long sheet repeats its column names in each passage, like Excel
 - **Reads Excel workbooks**: `.xlsx` files are indexed one part per visible sheet, cited as `Sheet: name`; hidden sheets are skipped and each row is one line, with its non-empty cells joined by ` | `. A long sheet is split between rows, and each passage starts with the column names when the first row is a header
 - **Reads delimited tables**: `.csv` and `.tsv` files become one part per file, with one line per row. CSV recognizes comma, semicolon and tab separators, and quoted cells can contain separators or line breaks. A long table is split between rows, and each passage starts with the column names when the first row looks like a header
@@ -454,7 +455,7 @@ src/DocsRagMcp/
   Resources/DocsResources.cs  indexed files as MCP resources
   Indexing/DocumentIndexer.cs folder sync: hash, read, chunk, embed, store
   Indexing/PathGuard.cs       allowed-folder checks
-  Ingestion/DocumentReader*.cs Markdown, text, HTML, WebVTT/SRT transcripts, Word, OpenDocument Text, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV and PDF reading
+  Ingestion/DocumentReader*.cs Markdown, text, HTML, WebVTT/SRT transcripts, Word, OpenDocument Text, OpenDocument Presentation, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV and PDF reading
   Ingestion/TextChunker.cs    chunking with overlap
   Storage/ChunkStore.cs       SQLite storage, vector and keyword search, rank fusion
   Storage/KeywordQuery.cs     turns a question into a safe FTS5 query

@@ -45,7 +45,7 @@ public static partial class DocumentReader
         new(StringComparer.OrdinalIgnoreCase) { ".srt" };
 
     public static IReadOnlyCollection<string> SupportedExtensions { get; } =
-        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, .. WebVttExtensions, .. SrtExtensions, ".docx", ".odt", ".ods", ".epub", ".ipynb", ".pptx", ".xlsx", ".csv", ".tsv", ".pdf", ".rtf"];
+        [.. MarkdownExtensions, .. PlainTextExtensions, .. RestructuredTextExtensions, .. AsciiDocExtensions, .. OrgExtensions, .. HtmlExtensions, .. WebVttExtensions, .. SrtExtensions, ".docx", ".odt", ".ods", ".odp", ".epub", ".ipynb", ".pptx", ".xlsx", ".csv", ".tsv", ".pdf", ".rtf"];
 
     public static bool IsSupported(string path) =>
         SupportedExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase)
@@ -84,6 +84,12 @@ public static partial class DocumentReader
         {
             using var stream = File.OpenRead(path);
             return ReadOdt(stream);
+        }
+
+        if (extension.Equals(".odp", StringComparison.OrdinalIgnoreCase))
+        {
+            using var stream = File.OpenRead(path);
+            return ReadOdp(stream);
         }
 
         if (extension.Equals(".ods", StringComparison.OrdinalIgnoreCase))
