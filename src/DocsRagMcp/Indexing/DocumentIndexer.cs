@@ -247,7 +247,10 @@ public sealed class DocumentIndexer(
 
     private IReadOnlyList<(string? Location, string Text)> ReadAndChunk(string file) =>
         DocumentReader.Read(file)
-            .SelectMany(part => chunker.Split(part.Text).Select(text => (part.Location, text)))
+            .SelectMany(part => (part.RepeatedHeader is { } header
+                    ? chunker.SplitRows(part.Text, header)
+                    : chunker.Split(part.Text))
+                .Select(text => (part.Location, text)))
             .ToList();
 
     private async Task<IReadOnlyList<ChunkToStore>> EmbedAsync(

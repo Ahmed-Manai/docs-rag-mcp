@@ -229,3 +229,36 @@ internal sealed class FakeRerankClient : IRerankClient
             .ToArray();
     }
 }
+
+/// <summary>Writes a minimal one-sheet .xlsx: numbers as numbers, everything else as inline text.</summary>
+internal static class Workbook
+{
+    public static void Write(string path, string sheetName, IEnumerable<string[]> rows)
+    {
+        using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+        void Add(string name, string xml)
+        {
+            using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+            writer.Write(xml);
+        }
+
+        Add("xl/workbook.xml", $"""
+            <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+                xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+              <sheets><sheet name="{System.Security.SecurityElement.Escape(sheetName)}" sheetId="1" r:id="rId1"/></sheets>
+            </workbook>
+            """);
+        Add("xl/_rels/workbook.xml.rels", """
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Target="worksheets/sheet1.xml"/>
+            </Relationships>
+            """);
+
+        var xmlRows = rows.Select(row => "<row>" + string.Concat(row.Select(cell =>
+            double.TryParse(cell, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)
+                ? $"<c><v>{cell}</v></c>"
+                : $"<c t=\"inlineStr\"><is><t>{System.Security.SecurityElement.Escape(cell)}</t></is></c>")) + "</row>");
+        Add("xl/worksheets/sheet1.xml",
+            $"""<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{string.Concat(xmlRows)}</sheetData></worksheet>""");
+    }
+}
