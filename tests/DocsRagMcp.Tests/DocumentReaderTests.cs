@@ -109,6 +109,20 @@ public class DocumentReaderTests
     }
 
     [Fact]
+    public void Html_table_rows_are_one_line_each_with_a_cells_paragraphs_kept_together()
+    {
+        var part = Assert.Single(DocumentReader.SplitHtml("""
+            <table>
+              <tr><th>Tier</th><th></th><th>Price</th></tr>
+              <tr><td><p>Team</p><p>annual</p></td><td></td><td>$20</td></tr>
+              <tr><td></td><td></td></tr>
+            </table>
+            """));
+
+        Assert.Equal("Tier |  | Price\nTeam annual |  | $20", part.Text);
+    }
+
+    [Fact]
     public void Html_is_split_at_headings_without_scripts_styles_and_navigation()
     {
         var parts = DocumentReader.SplitHtml("""

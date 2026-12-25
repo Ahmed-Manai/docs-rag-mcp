@@ -68,6 +68,7 @@ When your pull request is merged, the commit on `main` is yours. The release tha
 | `src/DocsRagMcp/Tools/` | The MCP tools (`index_folder`, `search_docs`, `list_sources`, `remove_from_index`) |
 | `src/DocsRagMcp/Resources/` | The indexed files as MCP resources |
 | `src/DocsRagMcp/Ingestion/` | Reading each file format (one `DocumentReader.*.cs` file per format), and chunking |
+| `tests/DocsRagMcp.Tests/Fixtures/` | Files written by real programs, read by `RealFileTests.cs`. When you add a reader, add one here too (see its README) |
 | `src/DocsRagMcp/Indexing/` | Folder sync and the allowed-folder checks |
 | `src/DocsRagMcp/Storage/` | SQLite storage and vector search |
 | `src/DocsRagMcp/Embeddings/` | Ollama, OpenAI and Azure OpenAI clients |
