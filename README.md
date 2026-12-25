@@ -212,7 +212,7 @@ Every indexed file is also an [MCP resource](https://modelcontextprotocol.io/spe
 |---|---|
 | URI | The file's `file://` URI, for example `file:///home/me/notes/handbook/travel.md` or `file:///C:/Users/me/notes/handbook/travel.md` |
 | Name | The indexed folder and the path inside it, for example `handbook/travel.md` |
-| Content | Markdown and text files as they are on disk. Jupyter notebooks, HTML, Word, OpenDocument Text, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV and PDF files as the text extracted for the index, with PDF pages marked `[page 2]` |
+| Content | Markdown and text files as they are on disk. Jupyter notebooks, HTML, Word, OpenDocument Text, OpenDocument Spreadsheets, EPUB, PowerPoint, Excel, CSV, TSV and PDF files as the text extracted for the index, with PDF pages marked `[Section (page 2)]` when bookmarks name the section, or `[page 2]` otherwise |
 | MIME type | `text/markdown` for Markdown files, `text/plain` for everything else |
 
 The list follows the index: when files are indexed, changed or removed, the server sends `notifications/resources/list_changed`.

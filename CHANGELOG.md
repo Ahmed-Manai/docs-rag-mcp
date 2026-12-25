@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- PDF passages use section names from the document's bookmarks when available, retaining page numbers. PDFs without bookmarks keep their existing page labels. Already indexed PDFs keep their old locations until reindexed (#106).
+
 ## 0.24.0 - 2026-12-24
 
 - OpenDocument spreadsheets (`.ods`) are indexed one part per visible sheet, like Excel workbooks: each row is one line with its non-empty cells joined by ` | `, Calc's padding of empty cells and rows to the sheet's edge is skipped, and a long sheet starts every passage with its column names when its first row looks like a header. Formatted numbers such as `10.50 €`, `15%` and dates count as numbers for that check, and hidden sheets are skipped (#87, #104, by @Anilduz)
