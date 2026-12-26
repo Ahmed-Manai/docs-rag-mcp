@@ -625,4 +625,72 @@ public class DocumentReaderTests
             new(title, 0, new ExplicitDestination(page, ExplicitDestinationType.XyzCoordinates,
                 new ExplicitDestinationCoordinates(25, y + 16)), []);
     }
+
+    [Theory]
+    // TeX shrinks the spaces of a justified line to about 17% of the font size.
+    [InlineData(0.17, "Where the projections are")]
+    [InlineData(0.25, "Where the projections are")]
+    // Kerning inside a word.
+    [InlineData(0.05, "Wheretheprojectionsare")]
+    public void Pdf_word_spaces_are_found_in_tightly_justified_lines(double wordGap, string expected)
+    {
+        using var folder = new TempFolder();
+        var parts = DocumentReader.Read(BuildPdf(folder, (page, font) =>
+        {
+            var x = 50d;
+            foreach (var word in new[] { "Where", "the", "projections", "are" })
+            {
+                var letters = page.AddText(word, 10, new PdfPoint(x, 700), font);
+                x = letters[^1].EndBaseLine.X + wordGap * 10;
+            }
+        }));
+
+        Assert.Equal(expected, Assert.Single(parts).Text);
+    }
+
+    [Fact]
+    public void Pdf_letter_spaced_words_are_not_split()
+    {
+        using var folder = new TempFolder();
+        var parts = DocumentReader.Read(BuildPdf(folder, (page, font) =>
+        {
+            var x = 50d;
+            foreach (var word in new[] { "ONLINE", "VERSION" })
+            {
+                foreach (var character in word)
+                {
+                    var letters = page.AddText(character.ToString(), 10, new PdfPoint(x, 700), font);
+                    x = letters[0].EndBaseLine.X + 1.8;
+                }
+
+                x += 2.5;
+            }
+        }));
+
+        Assert.Equal("ONLINE VERSION", Assert.Single(parts).Text);
+    }
+
+    [Fact]
+    public void Pdf_paragraphs_are_separated_by_a_blank_line()
+    {
+        using var folder = new TempFolder();
+        var parts = DocumentReader.Read(BuildPdf(folder, (page, font) =>
+        {
+            page.AddText("First line of a paragraph.", 10, new PdfPoint(50, 700), font);
+            page.AddText("Second line of it.", 10, new PdfPoint(50, 688), font);
+            page.AddText("A new paragraph after a gap.", 10, new PdfPoint(50, 660), font);
+        }));
+
+        Assert.Equal("First line of a paragraph.\nSecond line of it.\n\nA new paragraph after a gap.", Assert.Single(parts).Text);
+    }
+
+    private static string BuildPdf(TempFolder folder, Action<PdfPageBuilder, PdfDocumentBuilder.AddedFont> draw)
+    {
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.TimesRoman);
+        draw(builder.AddPage(PageSize.A4), font);
+        var path = folder.Combine("built.pdf");
+        File.WriteAllBytes(path, builder.Build());
+        return path;
+    }
 }
