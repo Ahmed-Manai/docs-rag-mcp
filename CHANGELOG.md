@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- PDF pages keep a blank line between paragraphs, so a long page is split into passages between paragraphs rather than in the middle of one
+- Words in tightly justified PDF lines, as in papers made with LaTeX, are no longer run together ("Wheretheprojectionsare"). PDFs that are already indexed are read again after upgrading
+
 ## 0.27.0 - 2026-12-25
 
 - A PDF page that starts with a new section is named after that section, instead of the section that ended on the page before. The bookmark has to point to its heading, as it does in PDFs from LibreOffice and LaTeX. PDFs that are already indexed are read again after upgrading

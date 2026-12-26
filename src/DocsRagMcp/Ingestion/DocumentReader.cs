@@ -4,7 +4,6 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
-using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 using UglyToad.PdfPig.Outline;
 using UglyToad.PdfPig.Outline.Destinations;
 
@@ -58,8 +57,9 @@ public static partial class DocumentReader
     private static readonly Dictionary<string, int> ReaderVersions = new(StringComparer.OrdinalIgnoreCase)
     {
         // 0.25.0 names PDF pages after their section, from the bookmarks. 0.27.0 names a page
-        // that starts with a new section after that section instead of the one before.
-        [".pdf"] = 3,
+        // that starts with a new section after that section instead of the one before. 0.28.0 puts
+        // blank lines between paragraphs and the spaces missing in tightly justified lines.
+        [".pdf"] = 4,
     };
 
     /// <summary>The version of the reader for this file's format, 1 unless it changed since.</summary>
@@ -1052,7 +1052,7 @@ public static partial class DocumentReader
                 : previous;
             var location = section is null ? $"page {page.Number}" : $"{OneLine(section.Title)} (page {page.Number})";
 
-            var text = ContentOrderTextExtractor.GetText(page).Trim();
+            var text = PdfText.Read(page).Trim();
             if (text.Length > 0)
             {
                 parts.Add(new DocumentPart(text, location));
