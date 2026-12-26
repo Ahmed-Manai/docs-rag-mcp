@@ -41,6 +41,13 @@
 // --min sets how many questions hybrid search must get right, for example --min hit@3=13. Below
 // that, the evaluation exits with code 2, so CI can catch a change that makes search worse.
 // --min can be repeated, with hit@1, hit@3 or recall@20.
+//
+// A count can stay the same while the questions behind it change: one question drops and another
+// takes its place. --baseline compares hybrid search with a file that lists which questions it got
+// right, names every question that moved, and exits with code 2 when more than one question that
+// was right is no longer right, even if as many others are now right instead. One is allowed, like
+// the minimums, because Ollama's numbers differ slightly between machines. --write-baseline writes
+// that file from this run, after a change that moves questions on purpose.
 
 using System.Globalization;
 using System.Text.Json;
@@ -55,13 +62,28 @@ const int Resamples = 10_000;
 
 if (args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: dotnet run samples/eval/eval.cs -- <questions.json> <repository checkout> [--details] [--min hit@3=13]");
+    Console.Error.WriteLine("Usage: dotnet run samples/eval/eval.cs -- <questions.json> <repository checkout> [--details] [--min hit@3=13] [--baseline file] [--write-baseline file]");
     return 1;
 }
 
 var minimums = new List<(string Metric, int Count)>();
+string? baselineFile = null;
+string? writeBaselineFile = null;
 for (var i = 2; i < args.Length; i++)
 {
+    if (args[i] is "--baseline" or "--write-baseline")
+    {
+        if (i + 1 >= args.Length)
+        {
+            Console.Error.WriteLine($"{args[i]} takes a file, for example {args[i]} samples/eval/handbook.baseline.json.");
+            return 1;
+        }
+
+        if (args[i] == "--baseline") baselineFile = Path.GetFullPath(args[++i]);
+        else writeBaselineFile = Path.GetFullPath(args[++i]);
+        continue;
+    }
+
     if (args[i] != "--min")
     {
         continue;
@@ -81,6 +103,20 @@ for (var i = 2; i < args.Length; i++)
 var questionsFile = Path.GetFullPath(args[0]);
 var checkout = Path.GetFullPath(args[1]);
 var showDetails = args.Contains("--details");
+string[] metrics = ["hit@1", "hit@3", "recall@20"];
+Dictionary<string, string[]>? baseline = null;
+if (baselineFile is not null)
+{
+    if (!File.Exists(baselineFile))
+    {
+        Console.Error.WriteLine($"The baseline {baselineFile} doesn't exist. Write it with --write-baseline.");
+        return 1;
+    }
+
+    using var baselineJson = JsonDocument.Parse(File.ReadAllText(baselineFile));
+    baseline = baselineJson.RootElement.GetProperty("hybrid").EnumerateObject()
+        .ToDictionary(metric => metric.Name, metric => metric.Value.EnumerateArray().Select(q => q.GetString()!).ToArray());
+}
 
 using var json = JsonDocument.Parse(File.ReadAllText(questionsFile));
 var folder = Path.Combine(checkout, json.RootElement.GetProperty("source").GetProperty("folder").GetString()!);
@@ -279,16 +315,89 @@ try
         details.ForEach(Console.WriteLine);
     }
 
+    // Which questions hybrid search gets right, by metric, to compare runs question by question.
+    var rightNow = metrics.ToDictionary(metric => metric, metric => questions
+        .Where((_, i) => metric switch
+        {
+            "hit@1" => hybridRanks![i] == 1,
+            "hit@3" => hybridRanks![i] is >= 1 and <= 3,
+            _ => hybridRanks![i] >= 1,
+        })
+        .Select(question => question.Text)
+        .ToArray());
+
+    if (writeBaselineFile is not null)
+    {
+        using (var stream = File.Create(writeBaselineFile))
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions
+        {
+            Indented = true,
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        }))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("description",
+                $"The questions of {Path.GetFileName(questionsFile)} that hybrid search got right when this file was written, for eval.cs --baseline.");
+            writer.WriteStartObject("hybrid");
+            foreach (var metric in metrics)
+            {
+                writer.WriteStartArray(metric);
+                foreach (var question in rightNow[metric])
+                {
+                    writer.WriteStringValue(question);
+                }
+
+                writer.WriteEndArray();
+            }
+
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+
+        File.AppendAllText(writeBaselineFile, "\n");
+        Console.WriteLine($"\nWrote the baseline to {writeBaselineFile}.");
+    }
+
+    var failed = false;
+    if (baseline is not null)
+    {
+        Console.WriteLine();
+        Console.WriteLine("Compared with the baseline (hybrid search):\n");
+        var allQuestions = questions.Select(question => question.Text).ToHashSet();
+        var moved = false;
+        foreach (var metric in metrics)
+        {
+            var before = baseline.TryGetValue(metric, out var listed) ? listed.Where(allQuestions.Contains).ToHashSet() : [];
+            var now = rightNow[metric].ToHashSet();
+            var dropped = before.Where(question => !now.Contains(question)).ToList();
+            var gained = now.Where(question => !before.Contains(question)).ToList();
+            dropped.ForEach(question => Console.WriteLine($"- {metric}: no longer right: {question}"));
+            gained.ForEach(question => Console.WriteLine($"- {metric}: now right: {question}"));
+            moved |= dropped.Count + gained.Count > 0;
+            if (dropped.Count > 1)
+            {
+                failed = true;
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"- {metric}: {dropped.Count} questions are no longer right, more than the 1 allowed."));
+            }
+        }
+
+        if (!moved)
+        {
+            Console.WriteLine("Every question is right or wrong as in the baseline.");
+        }
+    }
+
     var below = minimums.Where(minimum => hybridCounts[minimum.Metric] < minimum.Count).ToList();
     if (below.Count > 0)
     {
         Console.WriteLine();
         below.ForEach(minimum => Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"Below the minimum: hybrid search has {minimum.Metric} {hybridCounts[minimum.Metric]} of {questions.Count}, the minimum is {minimum.Count}.")));
-        return 2;
+        failed = true;
     }
 
-    return 0;
+    return failed ? 2 : 0;
 }
 finally
 {
