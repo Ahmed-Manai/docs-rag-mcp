@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.28.0 - 2026-12-26
 
 - PDF pages keep a blank line between paragraphs, so a long page is split into passages between paragraphs rather than in the middle of one
 - Words in tightly justified PDF lines, as in papers made with LaTeX, are no longer run together ("Wheretheprojectionsare"). PDFs that are already indexed are read again after upgrading
