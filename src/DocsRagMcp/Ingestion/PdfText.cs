@@ -30,7 +30,8 @@ internal static class PdfText
 
     public static string Read(Page page)
     {
-        var text = ContentOrderTextExtractor.GetText(page, addDoubleNewline: true);
+        // PdfPig ends lines with Environment.NewLine; the text is the same on every system.
+        var text = ContentOrderTextExtractor.GetText(page, addDoubleNewline: true).ReplaceLineEndings("\n");
         var letters = page.Letters;
         var result = new StringBuilder(text.Length + 64);
         var position = 0;
