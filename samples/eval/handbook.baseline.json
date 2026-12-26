@@ -1,0 +1,53 @@
+{
+  "description": "The questions of handbook.json that hybrid search got right when this file was written, for eval.cs --baseline.",
+  "hybrid": {
+    "hit@1": [
+      "Can I spend a month working from Spain?",
+      "Can I expense a beer with dinner on a work trip?",
+      "What is the daily meal allowance when travelling?",
+      "How much can I spend on a hotel in Paris?",
+      "Is breakfast included in the hotel limit?",
+      "When do I get my money back after a trip?",
+      "Can I fly business class to Tokyo?",
+      "How many days a week can I stay home?",
+      "Will the company pay for a new desk chair?",
+      "When do I have to be online during the day?",
+      "Who gives me my laptop on my first morning?",
+      "When can I get access to production systems?",
+      "Who can I ask the questions I don't want to ask my boss?",
+      "When do we agree on my goals for the first three months?"
+    ],
+    "hit@3": [
+      "Can I spend a month working from Spain?",
+      "Can I expense a beer with dinner on a work trip?",
+      "What is the daily meal allowance when travelling?",
+      "How much can I spend on a hotel in Paris?",
+      "Is breakfast included in the hotel limit?",
+      "When do I get my money back after a trip?",
+      "Can I fly business class to Tokyo?",
+      "How many days a week can I stay home?",
+      "Will the company pay for a new desk chair?",
+      "When do I have to be online during the day?",
+      "Who gives me my laptop on my first morning?",
+      "When can I get access to production systems?",
+      "Who can I ask the questions I don't want to ask my boss?",
+      "When do we agree on my goals for the first three months?"
+    ],
+    "recall@20": [
+      "Can I spend a month working from Spain?",
+      "Can I expense a beer with dinner on a work trip?",
+      "What is the daily meal allowance when travelling?",
+      "How much can I spend on a hotel in Paris?",
+      "Is breakfast included in the hotel limit?",
+      "When do I get my money back after a trip?",
+      "Can I fly business class to Tokyo?",
+      "How many days a week can I stay home?",
+      "Will the company pay for a new desk chair?",
+      "When do I have to be online during the day?",
+      "Who gives me my laptop on my first morning?",
+      "When can I get access to production systems?",
+      "Who can I ask the questions I don't want to ask my boss?",
+      "When do we agree on my goals for the first three months?"
+    ]
+  }
+}

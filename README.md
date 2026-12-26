@@ -410,7 +410,7 @@ curl -L -o /tmp/papers/bert.pdf https://arxiv.org/pdf/1810.04805v2
 dotnet run samples/eval/eval.cs -- samples/eval/arxiv-papers.json /tmp/papers --details
 ```
 
-The [Search quality](.github/workflows/search-quality.yml) workflow runs the handbook and written SDK questions on every pull request that changes the source, and fails if hybrid search gets fewer right than in the tables below, less one. The real questions add about 3 minutes to the check, so they run every Monday and when the workflow is started by hand.
+The [Search quality](.github/workflows/search-quality.yml) workflow runs the handbook and written SDK questions on every pull request that changes the source, and fails if hybrid search gets fewer right than in the tables below, less one. A count can hide a swap, one question dropping while another climbs, so each set also has a `.baseline.json` file listing which questions hybrid search gets right. The job summary names every question that moved, and the check fails when more than one question that was right no longer is. A change that moves questions on purpose runs the evaluation with `--write-baseline` to update the file. The real questions add about 3 minutes to the check, so they run every Monday and when the workflow is started by hand.
 
 Results with Ollama and `nomic-embed-text`, measured with 0.9.0:
 

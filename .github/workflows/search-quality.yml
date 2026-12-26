@@ -7,6 +7,11 @@
 # numbers between machines. A change that improves search can raise them; a change that lowers
 # them on purpose should say why in its pull request.
 #
+# A count can stay the same while the questions behind it change, so each set also has a baseline
+# file listing which questions hybrid search gets right. The job summary names every question that
+# moved, and the check fails when more than one question that was right no longer is. A change that
+# moves questions on purpose updates the baseline with --write-baseline.
+#
 # The 30 real questions add about 3 minutes, too long for every pull request, so they run once a
 # week and when the workflow is started by hand. That also catches results that move without a
 # change here, such as a new Ollama version.
@@ -75,11 +80,11 @@ jobs:
         run: dotnet build
 
       - name: Handbook questions
-        run: dotnet run samples/eval/eval.cs -- samples/eval/handbook.json . --min hit@1=13 --min hit@3=13 --min recall@20=13 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: dotnet run samples/eval/eval.cs -- samples/eval/handbook.json . --min hit@1=13 --min hit@3=13 --min recall@20=13 --baseline samples/eval/handbook.baseline.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: MCP C# SDK documentation questions
-        run: dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json "$RUNNER_TEMP/csharp-sdk" --min hit@1=11 --min hit@3=16 --min recall@20=21 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json "$RUNNER_TEMP/csharp-sdk" --min hit@1=11 --min hit@3=16 --min recall@20=21 --baseline samples/eval/mcp-csharp-sdk-docs.baseline.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Real questions about the MCP C# SDK
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-real-questions.json "$RUNNER_TEMP/csharp-sdk" --min hit@1=20 --min hit@3=22 --min recall@20=26 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-real-questions.json "$RUNNER_TEMP/csharp-sdk" --min hit@1=20 --min hit@3=22 --min recall@20=26 --baseline samples/eval/mcp-csharp-sdk-real-questions.baseline.json | tee -a "$GITHUB_STEP_SUMMARY"
