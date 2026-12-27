@@ -521,6 +521,7 @@ Thanks to everyone who has contributed:
 - [@Rewaskc02-lang](https://github.com/Rewaskc02-lang): the CSV and TSV reader (#96)
 - [@Anilduz](https://github.com/Anilduz): the WebVTT and SRT transcript reader (#97) and the OpenDocument Spreadsheet reader (#104)
 - [@sultanofficial717](https://github.com/sultanofficial717): YouTube captions without repeated lines (#102)
+- [@EkataRt](https://github.com/EkataRt): no paragraph break in the middle of a sentence where a long paragraph is split (#125)
 
 ## License
 
