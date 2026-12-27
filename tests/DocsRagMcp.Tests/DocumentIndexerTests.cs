@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using DocsRagMcp.Indexing;
 using Microsoft.Data.Sqlite;
 
 namespace DocsRagMcp.Tests;
@@ -133,6 +134,70 @@ public sealed class DocumentIndexerTests : IDisposable
     [InlineData("notes.rtf", 1)]
     public void Reader_versions_start_at_1(string file, int version) =>
         Assert.Equal(version, DocsRagMcp.Ingestion.DocumentReader.ReaderVersion(file));
+
+    [Fact]
+    public async Task Chunks_of_small_files_share_embedding_requests()
+    {
+        for (var i = 1; i <= 10; i++)
+        {
+            _server.Docs.Write($"note{i}.md", $"# Note {i}\nRemember item {i}.");
+        }
+
+        var report = await _server.Indexer.IndexFolderAsync(_server.Docs.Path);
+
+        Assert.Equal(10, report.Added);
+        Assert.Equal(10, report.Chunks);
+        Assert.Equal(1, _server.Embeddings.Calls);
+    }
+
+    [Fact]
+    public async Task Each_chunk_keeps_its_own_vector_when_files_share_requests()
+    {
+        // The sheet has more chunks than one request holds, and the notes around it have one each.
+        _server.Docs.Write("a.md", "# Alpha\nThe first note.");
+        File.WriteAllLines(_server.Docs.Combine("b.csv"), ["Plan,Price", .. Enumerable.Range(1, 2000).Select(i => $"Plan {i},{i}")]);
+        _server.Docs.Write("c.md", "# Gamma\nThe last note.");
+
+        var report = await _server.Indexer.IndexFolderAsync(_server.Docs.Path);
+
+        var chunks = ReadChunks();
+        Assert.Equal(3, report.Added);
+        Assert.True(chunks.Count > 40);
+        Assert.Equal(chunks.Count, _server.Embeddings.Inputs.Count);
+        Assert.Equal((chunks.Count + 31) / 32, _server.Embeddings.Calls);
+        foreach (var group in chunks.GroupBy(chunk => chunk.Path))
+        {
+            Assert.Equal(Enumerable.Range(0, group.Count()), group.Select(chunk => chunk.Ordinal).Order());
+        }
+
+        Assert.All(chunks, chunk => Assert.Equal(
+            FakeEmbeddingGenerator.Embed(DocumentIndexer.ContextualText(Path.GetFileName(chunk.Path), chunk.Location, chunk.Text)),
+            chunk.Embedding));
+    }
+
+    private List<(string Path, int Ordinal, string? Location, string Text, float[] Embedding)> ReadChunks()
+    {
+        var chunks = new List<(string, int, string?, string, float[])>();
+        using (var connection = new SqliteConnection($"Data Source={_server.Options.DatabasePath}"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT source_path, ordinal, location, text, embedding FROM chunks";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                chunks.Add((
+                    reader.GetString(0),
+                    reader.GetInt32(1),
+                    reader.IsDBNull(2) ? null : reader.GetString(2),
+                    reader.GetString(3),
+                    System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>((byte[])reader[4]).ToArray()));
+            }
+        }
+
+        SqliteConnection.ClearAllPools();
+        return chunks;
+    }
 
     private void SetStoredHash(string path, string hash)
     {

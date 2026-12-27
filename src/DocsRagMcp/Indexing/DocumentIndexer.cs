@@ -166,25 +166,83 @@ public sealed class DocumentIndexer(
             var noText = new List<string>();
             var found = new HashSet<string>(PathUtils.Comparer);
 
+            // Files wait here until every chunk has its vector, so chunks of several small files
+            // share one embedding request instead of each file sending its own.
+            var waiting = new Queue<PendingFile>();
+            var unembedded = new List<(PendingFile File, int Index)>();
+
+            async Task StoreFinishedFilesAsync()
+            {
+                while (waiting.TryPeek(out var pending) && pending.Embedded == pending.Pieces.Count)
+                {
+                    waiting.Dequeue();
+                    var chunks = pending.ToChunks();
+                    await store.ReplaceSourceAsync(pending.File, pending.Hash, chunks, cancellationToken);
+
+                    chunkCount += chunks.Count;
+                    if (chunks.Count == 0)
+                    {
+                        // Nothing to search, usually a scanned PDF without a text layer or an empty file.
+                        logger.LogWarning("No text found in {File}", pending.File);
+                        noText.Add(pending.File);
+                    }
+
+                    if (pending.Previous is null)
+                    {
+                        added++;
+                    }
+                    else
+                    {
+                        updated++;
+                    }
+
+                    logger.LogInformation("Indexed {File} ({Chunks} chunks)", pending.File, chunks.Count);
+                }
+            }
+
+            async Task EmbedAsync(bool all)
+            {
+                while (unembedded.Count >= EmbeddingBatchSize || (all && unembedded.Count > 0))
+                {
+                    var batch = unembedded.Take(EmbeddingBatchSize).ToList();
+                    unembedded.RemoveRange(0, batch.Count);
+                    var inputs = batch.Select(item => item.File.ContextualText(item.Index));
+                    var embeddings = await embeddingGenerator.GenerateAsync(inputs, cancellationToken: cancellationToken);
+
+                    if (embeddings.Count != batch.Count)
+                    {
+                        throw new InvalidOperationException(
+                            $"The embedding service returned {embeddings.Count} vectors for {batch.Count} chunks.");
+                    }
+
+                    for (var i = 0; i < batch.Count; i++)
+                    {
+                        batch[i].File.SetVector(batch[i].Index, embeddings[i].Vector);
+                    }
+
+                    await StoreFinishedFilesAsync();
+                }
+
+                await StoreFinishedFilesAsync();
+            }
+
             foreach (var file in EnumerateDocuments(root))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 found.Add(file);
 
-                string hash;
-                string? previous;
-                IReadOnlyList<(string? Location, string Text)> pieces;
+                PendingFile pending;
                 try
                 {
-                    hash = await HashFileAsync(file, cancellationToken);
-                    previous = await store.GetContentHashAsync(file, cancellationToken);
+                    var hash = await HashFileAsync(file, cancellationToken);
+                    var previous = await store.GetContentHashAsync(file, cancellationToken);
                     if (previous == hash)
                     {
                         unchanged++;
                         continue;
                     }
 
-                    pieces = ReadAndChunk(file);
+                    pending = new PendingFile(file, hash, previous, ReadAndChunk(file));
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -194,28 +252,12 @@ public sealed class DocumentIndexer(
                     continue;
                 }
 
-                var chunks = await EmbedAsync(file, pieces, cancellationToken);
-                await store.ReplaceSourceAsync(file, hash, chunks, cancellationToken);
-
-                chunkCount += chunks.Count;
-                if (chunks.Count == 0)
-                {
-                    // Nothing to search, usually a scanned PDF without a text layer or an empty file.
-                    logger.LogWarning("No text found in {File}", file);
-                    noText.Add(file);
-                }
-
-                if (previous is null)
-                {
-                    added++;
-                }
-                else
-                {
-                    updated++;
-                }
-
-                logger.LogInformation("Indexed {File} ({Chunks} chunks)", file, chunks.Count);
+                waiting.Enqueue(pending);
+                unembedded.AddRange(Enumerable.Range(0, pending.Pieces.Count).Select(index => (pending, index)));
+                await EmbedAsync(all: false);
             }
+
+            await EmbedAsync(all: true);
 
             var deleted = (await store.ListSourcePathsAsync(cancellationToken))
                 .Where(path => PathUtils.IsSameOrUnder(path, root) && !found.Contains(path))
@@ -255,30 +297,32 @@ public sealed class DocumentIndexer(
                 .Select(text => (part.Location, text)))
             .ToList();
 
-    private async Task<IReadOnlyList<ChunkToStore>> EmbedAsync(
-        string file, IReadOnlyList<(string? Location, string Text)> pieces, CancellationToken cancellationToken)
+    /// <summary>A new or changed file whose chunks are waiting for their vectors.</summary>
+    private sealed class PendingFile(string file, string hash, string? previous, IReadOnlyList<(string? Location, string Text)> pieces)
     {
-        var fileName = Path.GetFileName(file);
-        var chunks = new List<ChunkToStore>(pieces.Count);
+        private readonly string _fileName = Path.GetFileName(file);
+        private readonly ReadOnlyMemory<float>[] _vectors = new ReadOnlyMemory<float>[pieces.Count];
 
-        foreach (var batch in pieces.Chunk(EmbeddingBatchSize))
+        public string File => file;
+
+        public string Hash => hash;
+
+        public string? Previous => previous;
+
+        public IReadOnlyList<(string? Location, string Text)> Pieces => pieces;
+
+        public int Embedded { get; private set; }
+
+        public string ContextualText(int index) => DocumentIndexer.ContextualText(_fileName, pieces[index].Location, pieces[index].Text);
+
+        public void SetVector(int index, ReadOnlyMemory<float> vector)
         {
-            var inputs = batch.Select(piece => ContextualText(fileName, piece.Location, piece.Text));
-            var embeddings = await embeddingGenerator.GenerateAsync(inputs, cancellationToken: cancellationToken);
-
-            if (embeddings.Count != batch.Length)
-            {
-                throw new InvalidOperationException(
-                    $"The embedding service returned {embeddings.Count} vectors for {batch.Length} chunks.");
-            }
-
-            for (var i = 0; i < batch.Length; i++)
-            {
-                chunks.Add(new ChunkToStore(chunks.Count, batch[i].Location, batch[i].Text, embeddings[i].Vector));
-            }
+            _vectors[index] = vector;
+            Embedded++;
         }
 
-        return chunks;
+        public IReadOnlyList<ChunkToStore> ToChunks() =>
+            pieces.Select((piece, index) => new ChunkToStore(index, piece.Location, piece.Text, _vectors[index])).ToList();
     }
 
     private static IEnumerable<string> EnumerateDocuments(string root)

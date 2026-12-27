@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Chunks of several small files are embedded in one request instead of one request per file, so a folder of many short pages is indexed with fewer requests
+
 ## 0.28.0 - 2026-12-26
 
 - PDF pages keep a blank line between paragraphs, so a long page is split into passages between paragraphs rather than in the middle of one
