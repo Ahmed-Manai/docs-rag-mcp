@@ -164,6 +164,27 @@ public sealed class HybridSearchTests : IDisposable
         Assert.Equal(["nothing about caches", "redis settings for the team"], vector.Select(hit => hit.Text));
     }
 
+    [Fact]
+    public async Task Keyword_matches_in_the_folder_are_found_behind_many_better_ones_outside_it()
+    {
+        // More keyword matches outside the folder rank above the one inside it than the first keyword
+        // query reads, so it has to read on. The gardening passages keep "redis" a rare word.
+        await _store.ReplaceSourceAsync(Doc("garden.md"), "g", [.. Enumerable.Range(0, 2000).Select(Filler)]);
+        await _store.ReplaceSourceAsync(Doc("other/notes.md"), "o",
+            [.. Enumerable.Range(0, 300).Select(i => Chunk(i, "redis redis cache", 0, 1, 0))]);
+        await _store.ReplaceSourceAsync(Doc("team/a.md"), "t",
+        [
+            Chunk(0, "nothing about caches", 1, 0, 0),
+            Chunk(1, "how the team runs its own redis server next to the application database", 0.99f, 0.141f, 0),
+            Filler(2),
+        ]);
+
+        var hits = await _store.SearchAsync(Query, topK: 2, within: [Doc("team")], keywords: "redis");
+
+        Assert.Equal(["how the team runs its own redis server next to the application database", "nothing about caches"],
+            hits.Select(hit => hit.Text));
+    }
+
     [Theory]
     [InlineData("\"; DROP TABLE chunks; --")]
     [InlineData("NEAR(a b) AND OR NOT")]

@@ -74,6 +74,9 @@ public sealed class ChunkStore
     // How many of the best results from each ranking take part in the fusion.
     private const int MinCandidates = 50;
 
+    // How many keyword matches, per candidate, are read before falling back to reading them all.
+    private const int KeywordWindow = 4;
+
     // Keyword scores are divided by the best one, but never by less than this. SQLite gives a word
     // found in half of the passages or more a weight of 0.000001, so when only such words match, the
     // best match would otherwise be scaled up to a full keyword score. Matches on words found in
@@ -534,6 +537,13 @@ public sealed class ChunkStore
     /// Scores the best keyword matches with BM25 (higher is better). Only chunks that took part in
     /// the vector scan (same folder, same embedding size) are kept, so both scores cover the same chunks.
     /// </summary>
+    /// <remarks>
+    /// SQLite has to score every match either way, but with a LIMIT it keeps only the best rows instead
+    /// of sorting all of them, which is about a third of the time when most passages match. Matches
+    /// outside the searched folder are skipped after the query, so when the window runs out before
+    /// enough of them are found, the query runs again without a limit. Ties are broken by rowid, so
+    /// both queries return rows in the same order.
+    /// </remarks>
     private static async Task<Dictionary<long, double>> ScoreByKeywordsAsync(
         SqliteConnection connection,
         string keywordQuery,
@@ -541,16 +551,41 @@ public sealed class ChunkStore
         int limit,
         CancellationToken cancellationToken)
     {
+        var window = limit * KeywordWindow;
+        var (scores, rows) = await ReadKeywordScoresAsync(connection, keywordQuery, eligible, limit, window, cancellationToken);
+        if (scores.Count < limit && rows == window)
+        {
+            (scores, _) = await ReadKeywordScoresAsync(connection, keywordQuery, eligible, limit, window: null, cancellationToken);
+        }
+
+        return scores;
+    }
+
+    private static async Task<(Dictionary<long, double> Scores, int Rows)> ReadKeywordScoresAsync(
+        SqliteConnection connection,
+        string keywordQuery,
+        Dictionary<long, float> eligible,
+        int limit,
+        int? window,
+        CancellationToken cancellationToken)
+    {
         var scores = new Dictionary<long, double>(limit);
+        var rows = 0;
 
         // SQLite's bm25() returns lower values for better matches, so it is negated.
         await using var command = connection.CreateCommand();
-        command.CommandText = $"SELECT rowid, -{Bm25} FROM chunks_fts WHERE chunks_fts MATCH $query ORDER BY {Bm25}";
+        command.CommandText = $"SELECT rowid, -{Bm25} FROM chunks_fts WHERE chunks_fts MATCH $query ORDER BY {Bm25}, rowid"
+            + (window is null ? "" : " LIMIT $window");
         command.Parameters.AddWithValue("$query", keywordQuery);
+        if (window is not null)
+        {
+            command.Parameters.AddWithValue("$window", window.Value);
+        }
 
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (scores.Count < limit && await reader.ReadAsync(cancellationToken))
         {
+            rows++;
             var id = reader.GetInt64(0);
             if (eligible.ContainsKey(id))
             {
@@ -558,7 +593,7 @@ public sealed class ChunkStore
             }
         }
 
-        return scores;
+        return (scores, rows);
     }
 
     private static async Task<Dictionary<long, SearchHit>> LoadHitsAsync(
