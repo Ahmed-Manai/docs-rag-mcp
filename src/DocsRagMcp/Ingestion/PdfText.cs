@@ -17,9 +17,11 @@ namespace DocsRagMcp.Ingestion;
 /// is over 22% of the font size. Justified lines set tightly, as TeX does, have word spaces of about
 /// 17%, and PDFs from TeX don't draw space characters, so such lines came out as one long word
 /// ("Wheretheprojectionsareparametermatrices"). Here a narrower gap, down to 12%, is also a space
-/// when it is clearly wider than the gaps on either side of it: the letters of a word are close to 0
-/// apart, while letter-spaced text has even gaps that never stand out. Nothing else in PdfPig's text
-/// changes. The same rule is proposed to PdfPig in https://github.com/UglyToad/PdfPig/pull/1595;
+/// when it is clearly wider than the median of up to 8 gaps on each side of it on the same line: most
+/// of those are between the letters of a word, close to 0 apart, while letter-spaced text has even
+/// gaps that never stand out, also next to a kerned pair such as "TA" whose gap is narrower. A gap
+/// with no other gaps on its line to compare with is left as PdfPig wrote it, so a letter-spaced
+/// "NO" stays one word. Nothing else in PdfPig's text changes. The same rule is proposed to PdfPig in https://github.com/UglyToad/PdfPig/pull/1595;
 /// once a PdfPig release has it, this class can go.
 /// </remarks>
 internal static class PdfText
@@ -27,6 +29,7 @@ internal static class PdfText
     // As fractions of the font size.
     private const double NarrowestSpace = 0.12;
     private const double StandsOut = 0.06;
+    private const int GapsPerSide = 8;
 
     public static string Read(Page page)
     {
@@ -81,10 +84,43 @@ internal static class PdfText
             return false;
         }
 
-        var before = GapBefore(letters, index - 1);
-        var after = GapBefore(letters, index + 1);
-        var neighbour = before.HasValue && after.HasValue ? Math.Min(before.Value, after.Value) : before ?? after ?? 0;
-        return gap > neighbour + size * StandsOut;
+        var median = MedianGapAround(letters, index);
+        return median.HasValue && gap > median.Value + size * StandsOut;
+    }
+
+    /// <summary>
+    /// The median of up to <see cref="GapsPerSide"/> gaps on each side of the letter at
+    /// <paramref name="index"/> on the same line, without the gap before it, or null when there are none.
+    /// </summary>
+    private static double? MedianGapAround(IReadOnlyList<Letter> letters, int index)
+    {
+        var gaps = new List<double>(2 * GapsPerSide);
+        foreach (var step in (ReadOnlySpan<int>)[-1, 1])
+        {
+            var count = 0;
+            for (var i = index + step; i > 0 && i < letters.Count && count < GapsPerSide; i += step)
+            {
+                var previous = letters[i - 1];
+                if (Math.Abs(previous.StartBaseLine.Y - letters[i].StartBaseLine.Y) > previous.PointSize * 0.1)
+                {
+                    break;
+                }
+
+                if (GapBefore(letters, i) is { } gap)
+                {
+                    gaps.Add(gap);
+                    count++;
+                }
+            }
+        }
+
+        if (gaps.Count == 0)
+        {
+            return null;
+        }
+
+        gaps.Sort();
+        return gaps[gaps.Count / 2];
     }
 
     /// <summary>The gap before the letter at <paramref name="index"/>, when it and the letter before it are visible and on one line.</summary>

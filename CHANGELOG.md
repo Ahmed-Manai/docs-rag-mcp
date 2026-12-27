@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Letter-spaced PDF text with kerned pairs, such as a heading "TOTAL VALUE", is no longer split into pieces ("TO TA L VA LUE"), and a letter-spaced two-letter word stays whole. 0.28.0 started adding the spaces that tightly justified lines miss, and it compared each gap with the narrower gap next to it; it now compares it with the median of the gaps around it. PDFs that are already indexed are read again after upgrading
+
 ## 0.29.0 - 2026-12-27
 
 - A paragraph too long for one passage no longer gets a paragraph break in the middle of a sentence where it is cut. Passages already indexed change when their file does

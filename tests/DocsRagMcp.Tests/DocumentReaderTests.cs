@@ -670,6 +670,39 @@ public class DocumentReaderTests
         Assert.Equal("ONLINE VERSION", Assert.Single(parts).Text);
     }
 
+    [Theory]
+    // Letter-spaced as Chromium prints it: the kerned pairs TO, TA and VA are closer than the other
+    // letters, so the gap next to them is wider than its narrower neighbour.
+    [InlineData(new[] { "TOTAL", "VALUE" }, "TOTAL VALUE")]
+    // No other gap on the line to compare with.
+    [InlineData(new[] { "NO" }, "NO")]
+    public void Pdf_letter_spaced_words_with_kerning_are_not_split(string[] words, string expected)
+    {
+        string[] kernedPairs = ["TO", "TA", "VA"];
+        using var folder = new TempFolder();
+        var parts = DocumentReader.Read(BuildPdf(folder, (page, font) =>
+        {
+            var x = 50d;
+            foreach (var word in words)
+            {
+                for (var i = 0; i < word.Length; i++)
+                {
+                    if (i > 0 && kernedPairs.Contains(word[(i - 1)..(i + 1)]))
+                    {
+                        x -= 1;
+                    }
+
+                    var letters = page.AddText(word[i].ToString(), 10, new PdfPoint(x, 700), font);
+                    x = letters[0].EndBaseLine.X + 1.5;
+                }
+
+                x += 2.5;
+            }
+        }));
+
+        Assert.Equal(expected, Assert.Single(parts).Text);
+    }
+
     [Fact]
     public void Pdf_paragraphs_are_separated_by_a_blank_line()
     {

@@ -59,7 +59,7 @@ public static partial class DocumentReader
         // 0.25.0 names PDF pages after their section, from the bookmarks. 0.27.0 names a page
         // that starts with a new section after that section instead of the one before. 0.28.0 puts
         // blank lines between paragraphs and the spaces missing in tightly justified lines.
-        [".pdf"] = 4,
+        [".pdf"] = 5,
     };
 
     /// <summary>The version of the reader for this file's format, 1 unless it changed since.</summary>
