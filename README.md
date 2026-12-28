@@ -38,7 +38,7 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, LaTeX, J
 - **Reads OpenDocument Text documents**: `.odt` files are split at outline levels 1 to 3, with lists and tables kept readable
 - **Reads OpenDocument Presentations**: `.odp` files are indexed slide by slide, cited as `Slide 3: Title`, with text from text boxes, drawn shapes and groups, tables read row by row and speaker notes after the slide they belong to
 - **Reads Rich Text Format**: `.rtf` files from WordPad, Word, LibreOffice or macOS TextEdit are read as their text, with tables one row per line
-- **Reads LaTeX**: `.tex` files are split at `\chapter` and `\section` to `\subsubsection`, without comments, and the `\title` names the text before the first heading. Commands such as `\emph{}` stay in the text, and `\input` files are indexed on their own
+- **Reads LaTeX**: `.tex` files are split at `\chapter` and `\section` to `\subsubsection`, without comments, and the `\title` names the text before the first heading. Citations, references, images and layout-only lines are left out, formatting commands such as `\emph{}` keep their text, math stays as LaTeX, and `\input` files are indexed on their own
 - **Reads OpenDocument Spreadsheets**: `.ods` files are indexed one part per sheet, cited as `Sheet: name`, with one row per line and non-empty cells joined by ` | `; hidden sheets are skipped, and a long sheet repeats its column names in each passage, like Excel
 - **Reads Excel workbooks**: `.xlsx` files are indexed one part per visible sheet, cited as `Sheet: name`; hidden sheets are skipped and each row is one line, with its non-empty cells joined by ` | `. A long sheet is split between rows, and each passage starts with the column names when the first row is a header
 - **Reads delimited tables**: `.csv` and `.tsv` files become one part per file, with one line per row. CSV recognizes comma, semicolon and tab separators, and quoted cells can contain separators or line breaks. A long table is split between rows, and each passage starts with the column names when the first row looks like a header
@@ -524,11 +524,12 @@ Thanks to everyone who has contributed:
 - [@VInthiranathan](https://github.com/VInthiranathan): the OpenDocument Text reader (#21), its lists and tables (#38), the EPUB reader (#44), the Jupyter notebook reader (#51), the Org mode reader (#62), and PowerPoint tables (#61) and speaker notes (#63)
 - [@Christiansada](https://github.com/Christiansada): the PowerPoint reader (#43)
 - [@saurabhbhoir456](https://github.com/saurabhbhoir456): `list_sources` by folder (#71), EPUB chapter names from the table of contents (#72), the Excel reader (#83), the Rich Text Format reader (#70), the LaTeX reader (#84), the OpenDocument Presentation reader (#85) and the `index_folder` dry run (#86)
-- [@AnkitPorwal04](https://github.com/AnkitPorwal04): EPUB chapter names from the EPUB 2 table of contents (#77), MDX cleanup (#103) and PDF section names from bookmarks (#108)
+- [@AnkitPorwal04](https://github.com/AnkitPorwal04): EPUB chapter names from the EPUB 2 table of contents (#77), MDX cleanup (#103), PDF section names from bookmarks (#108), a clear message when the evaluation's server doesn't start (#138) and LaTeX passages without citations and layout commands (#139)
 - [@Rewaskc02-lang](https://github.com/Rewaskc02-lang): the CSV and TSV reader (#96)
 - [@Anilduz](https://github.com/Anilduz): the WebVTT and SRT transcript reader (#97) and the OpenDocument Spreadsheet reader (#104)
 - [@sultanofficial717](https://github.com/sultanofficial717): YouTube captions without repeated lines (#102)
 - [@EkataRt](https://github.com/EkataRt): no paragraph break in the middle of a sentence where a long paragraph is split (#125)
+- [@9jaDevo](https://github.com/9jaDevo): PDF pages named after their section under a repeated running header (#137)
 
 ## License
 
