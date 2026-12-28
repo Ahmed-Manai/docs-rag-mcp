@@ -283,22 +283,23 @@ public sealed class DocumentIndexer(
     }
 
     /// <summary>
-    /// The text that gets embedded: the chunk prefixed with its file name and section,
-    /// so a passage like "Run the installer" still matches a query about "setup on Windows".
+    /// The text that gets embedded: the chunk prefixed with its file name and section (for a PDF
+    /// page, its page number), so a passage like "Run the installer" still matches a query about
+    /// "setup on Windows".
     /// </summary>
     public static string ContextualText(string fileName, string? location, string text) =>
         location is null ? $"{fileName}\n\n{text}" : $"{fileName} > {location}\n\n{text}";
 
-    private IReadOnlyList<(string? Location, string Text)> ReadAndChunk(string file) =>
+    private IReadOnlyList<(string? Location, string? EmbeddedLocation, string Text)> ReadAndChunk(string file) =>
         DocumentReader.Read(file)
             .SelectMany(part => (part.RepeatedHeader is { } header
                     ? chunker.SplitRows(part.Text, header)
                     : chunker.Split(part.Text))
-                .Select(text => (part.Location, text)))
+                .Select(text => (part.Location, part.EmbeddedLocation ?? part.Location, text)))
             .ToList();
 
     /// <summary>A new or changed file whose chunks are waiting for their vectors.</summary>
-    private sealed class PendingFile(string file, string hash, string? previous, IReadOnlyList<(string? Location, string Text)> pieces)
+    private sealed class PendingFile(string file, string hash, string? previous, IReadOnlyList<(string? Location, string? EmbeddedLocation, string Text)> pieces)
     {
         private readonly string _fileName = Path.GetFileName(file);
         private readonly ReadOnlyMemory<float>[] _vectors = new ReadOnlyMemory<float>[pieces.Count];
@@ -309,11 +310,11 @@ public sealed class DocumentIndexer(
 
         public string? Previous => previous;
 
-        public IReadOnlyList<(string? Location, string Text)> Pieces => pieces;
+        public IReadOnlyList<(string? Location, string? EmbeddedLocation, string Text)> Pieces => pieces;
 
         public int Embedded { get; private set; }
 
-        public string ContextualText(int index) => DocumentIndexer.ContextualText(_fileName, pieces[index].Location, pieces[index].Text);
+        public string ContextualText(int index) => DocumentIndexer.ContextualText(_fileName, pieces[index].EmbeddedLocation, pieces[index].Text);
 
         public void SetVector(int index, ReadOnlyMemory<float> vector)
         {

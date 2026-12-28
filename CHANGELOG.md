@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- PDF passages keep their section name in results and citations, `Attention (page 4)`, but only the page number is embedded with them. Since 0.28.0 splits PDF pages between paragraphs, the embedded name no longer ranked answers higher on the arXiv evaluation, and a name carried over from an earlier page could make an unrelated passage look closer to a question. Keyword search still matches section names. PDFs that are already indexed are embedded again after upgrading
+
 ## 0.29.2 - 2026-12-28
 
 - Hybrid search reads only the best keyword matches instead of sorting all of them: on 100,000 passages where most match the question, a search takes about 130 ms instead of 175 ms. Results are the same

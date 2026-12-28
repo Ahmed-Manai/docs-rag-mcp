@@ -1,6 +1,12 @@
 using System.Security.Cryptography;
 using DocsRagMcp.Indexing;
 using Microsoft.Data.Sqlite;
+using UglyToad.PdfPig.Content;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Fonts.Standard14Fonts;
+using UglyToad.PdfPig.Outline;
+using UglyToad.PdfPig.Outline.Destinations;
+using UglyToad.PdfPig.Writer;
 
 namespace DocsRagMcp.Tests;
 
@@ -80,6 +86,24 @@ public sealed class DocumentIndexerTests : IDisposable
     }
 
     [Fact]
+    public async Task Pdf_pages_keep_their_section_name_but_embed_only_their_page_number()
+    {
+        var builder = new PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(Standard14Font.Helvetica);
+        builder.AddPage(PageSize.A4).AddText("Rotate the keys every month.", 12, new PdfPoint(25, 700), font);
+        builder.Bookmarks = new Bookmarks([
+            new DocumentBookmarkNode("Key rotation", 0, new ExplicitDestination(1, ExplicitDestinationType.FitPage,
+                ExplicitDestinationCoordinates.Empty), []),
+        ]);
+        File.WriteAllBytes(_server.Docs.Combine("policy.pdf"), builder.Build());
+
+        await _server.Indexer.IndexFolderAsync(_server.Docs.Path);
+
+        Assert.Equal("Key rotation (page 1)", Assert.Single(ReadChunks()).Location);
+        Assert.Equal("policy.pdf > page 1\n\nRotate the keys every month.", Assert.Single(_server.Embeddings.Inputs));
+    }
+
+    [Fact]
     public async Task Every_chunk_of_a_long_sheet_starts_with_its_column_names()
     {
         Workbook.Write(_server.Docs.Combine("prices.xlsx"), "Prices",
@@ -128,8 +152,8 @@ public sealed class DocumentIndexerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("paper.pdf", 5)]
-    [InlineData("PAPER.PDF", 5)]
+    [InlineData("paper.pdf", 6)]
+    [InlineData("PAPER.PDF", 6)]
     [InlineData("guide.md", 1)]
     [InlineData("notes.rtf", 1)]
     public void Reader_versions_start_at_1(string file, int version) =>

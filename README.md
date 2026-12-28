@@ -424,14 +424,19 @@ Keyword matching helps most when the question names the feature, such as cancell
 
 #### PDF section names
 
-Since 0.25.0, a PDF page is named after its section when the PDF has bookmarks, `Attention (page 4)` instead of `page 4`, and that name is embedded with the passage. On the arXiv papers, with Ollama and `nomic-embed-text`:
+Since 0.25.0, a PDF page is named after its section when the PDF has bookmarks: `Attention (page 4)` instead of `page 4`. Results and citations show the name, and keyword search matches it. Until 0.29.2 the name was also embedded with the passage; since 0.29.3 only the page number is. On the arXiv papers, with Ollama and `nomic-embed-text`, hybrid search:
 
-| Version | Right page first (hit@1) | Right page in the top 3 | Right page in the top 20 | Mean reciprocal rank |
-|---|---|---|---|---|
-| 0.24.0, `page 4` | 15 of 28 | 18 of 28 | 28 of 28 | 0.64 |
-| 0.25.0, `Attention (page 4)` | 17 of 28 | 20 of 28 | 28 of 28 | 0.70 |
+| Version | Embedded with the passage | Right page first (hit@1) | Right page in the top 3 | Right page in the top 20 | Mean reciprocal rank |
+|---|---|---|---|---|---|
+| 0.27.0 | `page 4` | 15 of 28 | 18 of 28 | 28 of 28 | 0.64 |
+| 0.27.0 | `Attention (page 4)` | 17 of 28 | 20 of 28 | 28 of 28 | 0.70 |
+| 0.28.0 | `page 4` | 19 of 28 | 24 of 28 | 28 of 28 | 0.77 |
+| 0.28.0 | `Attention (page 4)` | 18 of 28 | 24 of 28 | 28 of 28 | 0.76 |
+| 0.29.3 | `page 4` | 19 of 28 | 24 of 28 | 28 of 28 | 0.77 |
 
-Six questions about the two papers with bookmarks ranked their page higher, and none ranked it lower. The BERT questions didn't move, as expected. The biggest change was "What label smoothing value was used, and what did it do to perplexity?", whose page went from 20th to 5th once it was named `Regularization (page 8)`. With 28 questions, the 95% interval is wide (12 to 22 right first), so this shows a direction, not a size.
+The `page 4` rows for 0.27.0 and 0.28.0 are those versions with the section names taken out. Embedding the name helped while long PDF pages were cut into chunks in the middle of paragraphs: six questions about the two papers with bookmarks ranked their page higher, and none lower. The biggest change was "What label smoothing value was used, and what did it do to perplexity?", whose page went from 20th to 5th once it was named `Regularization (page 8)`.
+
+0.28.0 splits pages between paragraphs, and the gain went away. Leaving out only that change brings it back (17 of 28 right first with names, 15 without), while leaving out only 0.28.0's other change, the word spaces in tightly justified lines, doesn't (19 of 28 either way). On 0.29.2, embedding the name ranked the page higher for 3 questions and lower for 5. A name can also be wrong for a passage: page 19 of the RAG paper is named `G Parameters`, after an appendix that starts on page 18, and the embedded name raised its score for "How many parameters does GPT-3 have?", which the papers don't answer, from 0.59 to 0.64. With 28 questions, the 95% interval is wide (12 to 22 right first), so these numbers show a direction, not a size.
 
 The top 20 are the passages the reranker chooses from by default. Hybrid search has the right page among them for every SDK question, so the three that reranking still gets wrong are the reranker's own choices. For "How do I stop a tool when the user gives up waiting?", hybrid search puts the cancellation page first and the reranker moves it to fourth place. The evaluation warns when a rerank call fails or takes longer than the timeout, because the search then keeps its normal order and reranking looks worse than it is.
 

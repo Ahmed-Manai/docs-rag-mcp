@@ -16,7 +16,11 @@ namespace DocsRagMcp.Ingestion;
 /// For a table read one row per line, its first line (the column names). It is repeated at
 /// the top of every chunk of the part, so rows far down a sheet keep their meaning.
 /// </param>
-public sealed record DocumentPart(string Text, string? Location, string? RepeatedHeader = null);
+/// <param name="EmbeddedLocation">
+/// The location embedded with the text, when it isn't <paramref name="Location"/>. A PDF page shows
+/// its section name but embeds only its page number.
+/// </param>
+public sealed record DocumentPart(string Text, string? Location, string? RepeatedHeader = null, string? EmbeddedLocation = null);
 
 /// <summary>Turns supported documents into text parts that keep track of where they came from.</summary>
 public static partial class DocumentReader
@@ -58,8 +62,10 @@ public static partial class DocumentReader
     {
         // 0.25.0 names PDF pages after their section, from the bookmarks. 0.27.0 names a page
         // that starts with a new section after that section instead of the one before. 0.28.0 puts
-        // blank lines between paragraphs and the spaces missing in tightly justified lines.
-        [".pdf"] = 5,
+        // blank lines between paragraphs and the spaces missing in tightly justified lines. 0.29.1
+        // keeps letter-spaced words with kerned pairs whole. 0.29.3 embeds a page's number without
+        // its section name.
+        [".pdf"] = 6,
     };
 
     /// <summary>The version of the reader for this file's format, 1 unless it changed since.</summary>
@@ -1050,12 +1056,16 @@ public static partial class DocumentReader
             var section = firstOnPage is not null && (previous is null || StartsPage(firstOnPage, page))
                 ? firstOnPage
                 : previous;
+            // The section name is shown, but only the page number is embedded. Since 0.28.0 splits a
+            // page between paragraphs, embedding the name no longer ranks answers higher on the arXiv
+            // evaluation, and a name carried over from an earlier page can make an unrelated passage
+            // look closer to a question than it is.
             var location = section is null ? $"page {page.Number}" : $"{OneLine(section.Title)} (page {page.Number})";
 
             var text = PdfText.Read(page).Trim();
             if (text.Length > 0)
             {
-                parts.Add(new DocumentPart(text, location));
+                parts.Add(new DocumentPart(text, location, EmbeddedLocation: $"page {page.Number}"));
             }
         }
 
