@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.30.0 - 2026-12-28
 
-- PDF pages starting a section beneath a repeated running header are named after that section, without removing the header text. Short PDFs and occasional headers are unchanged; previously indexed PDFs are read again after upgrading
-- LaTeX passages leave out citation keys, references, image commands and layout-only lines, while keeping formatting text, captions, footnotes and math. Existing LaTeX files are read again on the next index or sync
+- PDF pages starting a section beneath a repeated running header are named after that section, without removing the header text. Short PDFs and occasional headers are unchanged; previously indexed PDFs are read again after upgrading (#137, by @9jaDevo)
+- LaTeX passages leave out citation keys, references, image commands and layout-only lines, while keeping formatting text, captions, footnotes and math. Existing LaTeX files are read again on the next index or sync (#139, by @AnkitPorwal04)
 
 ## 0.29.3 - 2026-12-28
 
