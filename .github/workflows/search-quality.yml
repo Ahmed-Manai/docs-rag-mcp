@@ -76,6 +76,14 @@ jobs:
           git -C "$RUNNER_TEMP/csharp-sdk" fetch -q --depth 1 https://github.com/modelcontextprotocol/csharp-sdk "$CSHARP_SDK_COMMIT"
           git -C "$RUNNER_TEMP/csharp-sdk" checkout -q FETCH_HEAD
 
+      - name: Get the arXiv papers
+        # The versions the questions were written for, from arXiv's mirror for automated downloads.
+        run: |
+          mkdir -p "$RUNNER_TEMP/papers"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/papers/attention.pdf" https://export.arxiv.org/pdf/1706.03762v7
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/papers/rag.pdf" https://export.arxiv.org/pdf/2005.11401v4
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/papers/bert.pdf" https://export.arxiv.org/pdf/1810.04805v2
+
       - name: Build
         run: dotnet build
 
@@ -84,6 +92,9 @@ jobs:
 
       - name: MCP C# SDK documentation questions
         run: dotnet run samples/eval/eval.cs -- samples/eval/mcp-csharp-sdk-docs.json "$RUNNER_TEMP/csharp-sdk" --min hit@1=11 --min hit@3=16 --min recall@20=21 --baseline samples/eval/mcp-csharp-sdk-docs.baseline.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Questions about arXiv papers
+        run: dotnet run samples/eval/eval.cs -- samples/eval/arxiv-papers.json "$RUNNER_TEMP/papers" --min hit@1=18 --min hit@3=23 --min recall@20=27 --baseline samples/eval/arxiv-papers.baseline.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Real questions about the MCP C# SDK
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

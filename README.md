@@ -391,7 +391,7 @@ dotnet run samples/read.cs -- path/to/report.pdf
 - `mcp-csharp-sdk-docs.json`: 22 developer questions about the [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk) documentation (30 pages, 556 chunks), each with the page that answers it, and 5 about topics the docs don't cover.
 - `mcp-csharp-sdk-real-questions.json`: 30 questions about the same docs that developers actually asked, copied word for word from the titles of the SDK's GitHub discussions and issues, typos included. Each has the page that answers it and a link to where it was asked, and 5 more real questions aren't covered by the docs.
 - `mcp-csharp-sdk-alias-guards.json`: 6 questions that use words from the [alias file](samples/eval/mcp-csharp-sdk-aliases.txt) in their other meaning, to run with and without `DOCSRAG_ALIASES`.
-- `arxiv-papers.json`: 28 questions about three machine learning papers as PDFs from arXiv, each with the page that answers it, and 3 the papers don't answer. Two of the papers have bookmarks and BERT has none, so it measures what [section names](#pdf-section-names) do for search.
+- `arxiv-papers.json`: 28 questions about three machine learning papers as PDFs from arXiv, each with the page that answers it, and 3 the papers don't answer. Two of the papers have bookmarks and BERT has none, so it measures what [section names](#pdf-section-names) do for search. It is the only set of PDFs, so it is the one that notices a change in how PDF text is read.
 
 When `DOCSRAG_RERANK_ENDPOINT` is set, it also measures hybrid search with [reranking](#reranking).
 
@@ -410,7 +410,7 @@ curl -L -o /tmp/papers/bert.pdf https://arxiv.org/pdf/1810.04805v2
 dotnet run samples/eval/eval.cs -- samples/eval/arxiv-papers.json /tmp/papers --details
 ```
 
-The [Search quality](.github/workflows/search-quality.yml) workflow runs the handbook and written SDK questions on every pull request that changes the source, and fails if hybrid search gets fewer right than in the tables below, less one. A count can hide a swap, one question dropping while another climbs, so each set also has a `.baseline.json` file listing which questions hybrid search gets right. The job summary names every question that moved, and the check fails when more than one question that was right no longer is. A change that moves questions on purpose runs the evaluation with `--write-baseline` to update the file. The real questions add about 3 minutes to the check, so they run every Monday and when the workflow is started by hand.
+The [Search quality](.github/workflows/search-quality.yml) workflow runs the handbook, the written SDK questions and the arXiv papers on every pull request that changes the source, and fails if hybrid search gets fewer right than in the tables below, less one. A count can hide a swap, one question dropping while another climbs, so each set also has a `.baseline.json` file listing which questions hybrid search gets right. The job summary names every question that moved, and the check fails when more than one question that was right no longer is. A change that moves questions on purpose runs the evaluation with `--write-baseline` to update the file. The real questions add about 3 minutes to the check, so they run every Monday and when the workflow is started by hand.
 
 Results with Ollama and `nomic-embed-text`, measured with 0.9.0:
 
