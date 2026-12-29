@@ -34,7 +34,7 @@ You can also open the repository in GitHub Codespaces and work entirely in the b
 1. Fork the repository and create a branch from `main`.
 2. Keep the change focused on one thing. Small pull requests are reviewed faster.
 3. Add or update tests for the behaviour you changed. Test files live in `tests/DocsRagMcp.Tests`, next to the area they cover.
-4. Make sure `dotnet build` and `dotnet test` pass. Warnings are treated as errors, and the code style in `.editorconfig` is checked during the build.
+4. Make sure `dotnet build` and `dotnet test` pass. Warnings are treated as errors, and the code style in `.editorconfig` is checked during the build. Run `dotnet format` before you commit: CI checks the formatting with `dotnet format --verify-no-changes`.
 5. If users will notice the change, add a line under a new `## Unreleased` heading in `CHANGELOG.md`.
    If you change how a format that is already supported is read, so that its files would give different passages, raise that format's number in `ReaderVersions` in `src/DocsRagMcp/Ingestion/DocumentReader.cs`. Files of that format that are already indexed are then read again after the upgrade.
 6. Open a pull request and fill in the template. CI builds and tests it on Linux, Windows and macOS.
