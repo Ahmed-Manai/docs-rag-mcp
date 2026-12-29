@@ -539,6 +539,7 @@ Thanks to everyone who has contributed:
 - [@sultanofficial717](https://github.com/sultanofficial717): YouTube captions without repeated lines (#102)
 - [@EkataRt](https://github.com/EkataRt): no paragraph break in the middle of a sentence where a long paragraph is split (#125)
 - [@9jaDevo](https://github.com/9jaDevo): PDF pages named after their section under a repeated running header (#137)
+- [@Pybsama](https://github.com/Pybsama): naming the files skipped by the 25 MB limit (#153)
 
 ## License
 

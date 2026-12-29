@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.31.0 - 2026-12-29
 
-- `index_folder` and its dry run now list supported files skipped because they exceed the 25 MB limit (#151)
+- `index_folder` and its dry run now name the supported files they skip because they are larger than 25 MB, including indexed files that grew past the limit and were removed (#151, by @Pybsama)
 
 ## 0.30.0 - 2026-12-28
 
