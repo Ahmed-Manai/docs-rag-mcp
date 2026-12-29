@@ -29,21 +29,7 @@ Point it at a folder of Markdown, reStructuredText, AsciiDoc, Org mode, LaTeX, J
 - **Stays in sync**: indexed folders are watched, so new, edited and deleted files are picked up on their own, even changes made while the server was stopped
 - **Cites its sources**: every passage comes with its file path and heading, slide or PDF page, and PDF pages are named after their section when the PDF has bookmarks: `Attention (page 4)`
 - **Indexed files are MCP resources**: clients can list them and attach a whole document to the conversation
-- **Reads HTML too**: saved web pages and generated docs sites are split at their headings, without scripts, styles, menus, headers and footers, and tables are read one row per line
-- **Reads PowerPoint presentations**: `.pptx` text shapes are indexed in presentation order and cited by slide number and title when available. Tables are read row by row, one row per line, and speaker notes follow the text of the slide they belong to.
-- **Reads Word documents**: `.docx` files are split at their Title and Heading 1 to 3 paragraphs, in any language version of Word, with lists and tables kept readable
-- **Reads reStructuredText, AsciiDoc and Org mode**: `.rst`, `.adoc` and `.org` files are split at their headings, like Markdown
-- **Reads Jupyter notebooks**: Markdown headings name sections, code cells stay with the surrounding text, and cell outputs are skipped
-- **Reads EPUB books**: XHTML chapters follow the book’s reading order and are split at headings, and text before a chapter's first heading is named from the book's table of contents (EPUB 3 or EPUB 2)
-- **Reads OpenDocument Text documents**: `.odt` files are split at outline levels 1 to 3, with lists and tables kept readable
-- **Reads OpenDocument Presentations**: `.odp` files are indexed slide by slide, cited as `Slide 3: Title`, with text from text boxes, drawn shapes and groups, tables read row by row and speaker notes after the slide they belong to
-- **Reads Rich Text Format**: `.rtf` files from WordPad, Word, LibreOffice or macOS TextEdit are read as their text, with tables one row per line
-- **Reads LaTeX**: `.tex` files are split at `\chapter` and `\section` to `\subsubsection`, without comments, and the `\title` names the text before the first heading. Citations, references, images and layout-only lines are left out, formatting commands such as `\emph{}` keep their text, math stays as LaTeX, and `\input` files are indexed on their own
-- **Reads OpenDocument Spreadsheets**: `.ods` files are indexed one part per sheet, cited as `Sheet: name`, with one row per line and non-empty cells joined by ` | `; hidden sheets are skipped, and a long sheet repeats its column names in each passage, like Excel
-- **Reads Excel workbooks**: `.xlsx` files are indexed one part per visible sheet, cited as `Sheet: name`; hidden sheets are skipped and each row is one line, with its non-empty cells joined by ` | `. A long sheet is split between rows, and each passage starts with the column names when the first row is a header
-- **Reads delimited tables**: `.csv` and `.tsv` files become one part per file, with one line per row. CSV recognizes comma, semicolon and tab separators, and quoted cells can contain separators or line breaks. A long table is split between rows, and each passage starts with the column names when the first row looks like a header
-- **Reads meeting transcripts and subtitles**: `.vtt` (WebVTT) and `.srt` (SubRip) files keep only the spoken text, turn `<v Name>` speaker tags into `Name: `, and join consecutive cues from the same speaker into one line
-- **Ignores front matter**: YAML front matter from Jekyll, Hugo, Docusaurus or Obsidian is left out of the index, and its `title` names the text before the first heading
+- **Keeps each format's structure**: headings, slides, sheets and PDF pages become the section a passage is cited under. See [Supported formats](#supported-formats)
 - **Hybrid search**: ranks by meaning and by keywords, so exact terms such as API names and error codes are found too
 - **Optional reranking**: a cross-encoder model, run locally with llama.cpp or as a service such as Cohere or Jina, can reorder the best passages
 - **Safe by default for shared machines**: you can limit which folders it may read
@@ -66,6 +52,29 @@ two weeks in advance, because some countries need paperwork for tax and insuranc
 ```
 
 Neither "Spain" nor "month" appears in the document. The search matches on meaning, not keywords.
+
+## Supported formats
+
+| Format | Split at, and cited as | Details |
+|---|---|---|
+| Markdown (`.md`, `.markdown`, `.mdx`) | Headings | YAML front matter from Jekyll, Hugo, Docusaurus or Obsidian is left out, and its `title` names the text before the first heading. MDX component syntax and imports are left out |
+| reStructuredText, AsciiDoc, Org mode (`.rst`, `.adoc`, `.org`) | Headings | |
+| LaTeX (`.tex`) | `\chapter` and `\section` to `\subsubsection`; the `\title` names the text before the first heading | Comments, citations, references, images and layout-only lines are left out, formatting commands such as `\emph{}` keep their text, math stays as LaTeX, and `\input` files are indexed on their own |
+| Jupyter notebooks (`.ipynb`) | Markdown headings | Code cells stay with the surrounding text, and cell outputs are skipped |
+| HTML (`.html`, `.htm`) | Headings | Scripts, styles, menus, headers and footers are left out, and tables are read one row per line. Works for saved web pages and generated docs sites |
+| Word (`.docx`) | Title and Heading 1 to 3 paragraphs, in any language version of Word | Lists and tables stay readable |
+| OpenDocument Text (`.odt`) | Outline levels 1 to 3 | Lists and tables stay readable |
+| EPUB (`.epub`) | Chapters in reading order, then headings | Text before a chapter's first heading is named from the book's table of contents (EPUB 3 or EPUB 2) |
+| PowerPoint (`.pptx`) | Slides, cited by number and title | Text shapes in presentation order, tables one row per line, and speaker notes after the slide they belong to |
+| OpenDocument Presentation (`.odp`) | Slides, cited as `Slide 3: Title` | Text boxes, drawn shapes and groups, tables one row per line, and speaker notes after the slide they belong to |
+| Excel (`.xlsx`), OpenDocument Spreadsheet (`.ods`) | Sheets, cited as `Sheet: name` | Hidden sheets are skipped. Each row is one line, with its non-empty cells joined by ` \| `. A long sheet is split between rows, and each passage starts with the column names when the first row is a header |
+| CSV, TSV (`.csv`, `.tsv`) | One part per file | One line per row. CSV recognizes comma, semicolon and tab separators, and quoted cells can contain separators or line breaks. Long tables repeat the header like sheets |
+| WebVTT, SubRip (`.vtt`, `.srt`) | One part per file | Only the spoken text is kept, `<v Name>` speaker tags become `Name: `, and consecutive cues from the same speaker are joined into one line |
+| Rich Text Format (`.rtf`) | One part per file | Text from WordPad, Word, LibreOffice or macOS TextEdit, with tables one row per line |
+| PDF (`.pdf`) | Pages, named after their section when the PDF has bookmarks: `Attention (page 4)` | Scanned PDFs have no text to search, and indexing names them |
+| Text (`.txt`) | One part per file | |
+
+Every part is then cut into overlapping passages, breaking at paragraph boundaries when it can, as described in [Design notes](#design-notes).
 
 ## How it works
 
