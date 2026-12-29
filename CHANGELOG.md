@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A passage no longer ends with the heading of the next section. When a short heading-like paragraph is the last one that fits, it starts the next passage instead, without the overlap from the section before it, so the heading is embedded with the text it introduces. This mostly changes PDFs and plain text, which are not split at their headings first. Passages already indexed change when their file does (#146)
+
 ## 0.30.0 - 2026-12-28
 
 - PDF pages starting a section beneath a repeated running header are named after that section, without removing the header text. Short PDFs and occasional headers are unchanged; previously indexed PDFs are read again after upgrading (#137, by @9jaDevo)

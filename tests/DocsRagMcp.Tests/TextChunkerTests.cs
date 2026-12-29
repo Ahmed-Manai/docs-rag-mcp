@@ -121,6 +121,39 @@ public class TextChunkerTests
     }
 
     [Fact]
+    public void A_chunk_does_not_end_with_the_heading_of_the_next_section()
+    {
+        const string first = "The model reads every position in the input at once and weighs them all.";
+        const string heading = "4 Why Self-Attention";
+        const string next = "Self-attention lets each position look at every other position directly.";
+
+        var chunks = new TextChunker(100, 20).Split($"{first}\n\n{heading}\n\n{next}");
+
+        Assert.Equal([first, $"{heading}\n\n{next}"], chunks);
+    }
+
+    [Fact]
+    public void A_short_paragraph_ending_with_a_period_stays_at_the_end_of_a_chunk()
+    {
+        const string first = "The model reads every position in the input at once and weighs them all.";
+        const string next = "Self-attention lets each position look at every other position directly.";
+
+        var chunks = new TextChunker(100, 20).Split($"{first}\n\nSee the appendix.\n\n{next}");
+
+        Assert.Equal($"{first}\n\nSee the appendix.", chunks[0]);
+    }
+
+    [Fact]
+    public void A_chunk_holding_only_a_short_line_is_still_produced()
+    {
+        const string next = "A much longer paragraph follows the heading and fills the next chunk on its own here today.";
+
+        var chunks = new TextChunker(100, 20).Split($"Short heading\n\n{next}");
+
+        Assert.Equal(["Short heading", next], chunks);
+    }
+
+    [Fact]
     public void Short_paragraphs_keep_their_break_before_a_long_one()
     {
         var longParagraph = string.Join(' ', Enumerable.Range(0, 30).Select(i => $"w{i:000}"));
