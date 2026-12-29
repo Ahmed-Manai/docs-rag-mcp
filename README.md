@@ -538,7 +538,7 @@ Thanks to everyone who has contributed:
 - [@Anilduz](https://github.com/Anilduz): the WebVTT and SRT transcript reader (#97) and the OpenDocument Spreadsheet reader (#104)
 - [@sultanofficial717](https://github.com/sultanofficial717): YouTube captions without repeated lines (#102)
 - [@EkataRt](https://github.com/EkataRt): no paragraph break in the middle of a sentence where a long paragraph is split (#125)
-- [@9jaDevo](https://github.com/9jaDevo): PDF pages named after their section under a repeated running header (#137)
+- [@9jaDevo](https://github.com/9jaDevo): PDF pages named after their section under a repeated running header (#137), underlined Markdown headings (#157) and oversized files named in the folder watcher's log (#160)
 - [@Pybsama](https://github.com/Pybsama): naming the files skipped by the 25 MB limit (#153)
 
 ## License
