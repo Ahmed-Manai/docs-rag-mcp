@@ -47,40 +47,77 @@ public sealed partial class TextChunker
                 : SplitAtWords(paragraph));
 
         var chunks = new List<string>();
-        var current = new StringBuilder();
+        var current = new List<(string Text, bool IsContinuation)>();
+        var currentLength = 0;
 
         foreach (var (piece, isContinuation) in pieces)
         {
             // Parts of one paragraph are joined by a space, different paragraphs by a blank line
             var separator = isContinuation ? " " : Separator;
 
-            if (current.Length > 0 && current.Length + separator.Length + piece.Length > _maxChars)
+            if (current.Count > 0 && currentLength + separator.Length + piece.Length > _maxChars)
             {
-                var chunk = current.ToString();
-                chunks.Add(chunk);
-                current.Clear();
-
-                var overlap = Tail(chunk);
-                if (overlap.Length > 0 && overlap.Length + separator.Length + piece.Length <= _maxChars)
+                // A chunk must not end with the heading of the next section: that heading
+                // belongs with the text after it, so it starts the next chunk instead,
+                // without the overlap, which is the previous section's last sentences.
+                if (current.Count > 1 && !current[^1].IsContinuation && LooksLikeHeading(current[^1].Text))
                 {
-                    current.Append(overlap);
+                    var heading = current[^1];
+                    current.RemoveAt(current.Count - 1);
+                    chunks.Add(Join(current));
+                    current.Clear();
+                    current.Add(heading);
+                    currentLength = heading.Text.Length;
+
+                    if (currentLength + separator.Length + piece.Length > _maxChars)
+                    {
+                        chunks.Add(heading.Text);
+                        current.Clear();
+                        currentLength = 0;
+                    }
+                }
+                else
+                {
+                    var chunk = Join(current);
+                    chunks.Add(chunk);
+                    current.Clear();
+                    currentLength = 0;
+
+                    var overlap = Tail(chunk);
+                    if (overlap.Length > 0 && overlap.Length + separator.Length + piece.Length <= _maxChars)
+                    {
+                        current.Add((overlap, false));
+                        currentLength = overlap.Length;
+                    }
                 }
             }
 
-            if (current.Length > 0)
+            if (current.Count > 0)
             {
-                current.Append(separator);
+                currentLength += separator.Length;
             }
 
-            current.Append(piece);
+            current.Add((piece, isContinuation));
+            currentLength += piece.Length;
         }
 
-        if (current.Length > 0)
+        if (current.Count > 0)
         {
-            chunks.Add(current.ToString());
+            chunks.Add(Join(current));
         }
 
         return chunks;
+
+        static string Join(List<(string Text, bool IsContinuation)> pieces)
+        {
+            var joined = new StringBuilder(pieces[0].Text);
+            foreach (var (text, isContinuation) in pieces.Skip(1))
+            {
+                joined.Append(isContinuation ? " " : Separator).Append(text);
+            }
+
+            return joined.ToString();
+        }
     }
 
     /// <summary>
@@ -170,6 +207,14 @@ public sealed partial class TextChunker
             }
         }
     }
+
+    /// <summary>
+    /// A short single line that doesn't end like a sentence, such as "4 Why Self-Attention".
+    /// </summary>
+    private static bool LooksLikeHeading(string paragraph) =>
+        paragraph.Length <= 80
+        && !paragraph.Contains('\n')
+        && paragraph[^1] is not ('.' or ',' or ';' or ':' or '?' or '!');
 
     /// <summary>The last <c>overlapChars</c> of a chunk, starting at a word boundary.</summary>
     private string Tail(string chunk)
