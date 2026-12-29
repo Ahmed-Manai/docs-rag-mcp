@@ -1,0 +1,36 @@
+name: macOS
+
+# Hosted macOS runners are often busy. Since 2026-12-27 about half of the macOS
+# jobs on pull requests were never picked up by a runner and were cancelled after
+# 15 minutes ("Due to capacity constraints, jobs targeting macOS arm64 runners may
+# experience longer queue times."). Pull requests are checked on Linux and Windows
+# in ci.yml; macOS is checked here after each merge, once a week, and on demand,
+# so a missing runner doesn't hold up a pull request.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test (macos-latest)
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: Test
+        run: dotnet test -c Release --no-build
