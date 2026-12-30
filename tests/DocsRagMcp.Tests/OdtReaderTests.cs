@@ -100,18 +100,18 @@ public sealed class OdtReaderTests : IDisposable
                 </table:table-row>
               </table:table-header-rows>
               <table:table-row>
-                <table:table-cell><text:p>Paris</text:p></table:table-cell>
+                <table:table-cell><text:p>Paris<text:line-break/>Centre</text:p></table:table-cell>
                 <table:table-cell><text:p/></table:table-cell>
                 <table:table-cell><text:p>220 EUR</text:p><text:p>per night</text:p></table:table-cell>
               </table:table-row>
             </table:table>
             <text:h text:outline-level="2">Other</text:h>
-            <text:p>Details.</text:p>
+            <text:p>Details.<text:line-break/>Next line.</text:p>
             """);
 
         Assert.Collection(DocumentReader.Read(path),
-            part => Assert.Equal(("Limits", "Limits\n\nCity | Note | Limit\nParis |  | 220 EUR per night"), (part.Location, part.Text)),
-            part => Assert.Equal(("Other", "Other\n\nDetails."), (part.Location, part.Text)));
+            part => Assert.Equal(("Limits", "Limits\n\nCity | Note | Limit\nParis Centre |  | 220 EUR per night"), (part.Location, part.Text)),
+            part => Assert.Equal(("Other", "Other\n\nDetails.\nNext line."), (part.Location, part.Text)));
     }
 
     [Fact]

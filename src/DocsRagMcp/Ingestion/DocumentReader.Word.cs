@@ -101,7 +101,8 @@ public static partial class DocumentReader
             foreach (var row in table.Elements(W + "tr"))
             {
                 var cells = row.Elements(W + "tc")
-                    .Select(cell => string.Join(" ", cell.Descendants(W + "p").Select(p => ParagraphText(p).Trim()).Where(t => t.Length > 0)))
+                    .Select(cell => string.Join(" ", cell.Descendants(W + "p").Select(p => ParagraphText(p).Trim()).Where(t => t.Length > 0))
+                        .ReplaceLineEndings(" "))
                     .ToList();
                 if (cells.Any(cell => cell.Length > 0))
                 {

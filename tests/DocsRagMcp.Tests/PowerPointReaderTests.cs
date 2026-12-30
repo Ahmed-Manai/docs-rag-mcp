@@ -6,7 +6,7 @@ namespace DocsRagMcp.Tests;
 public sealed class PowerPointReaderTests
 {
     [Fact]
-    public void Keeps_soft_line_breaks_in_titles_body_table_cells_and_notes()
+    public void Keeps_soft_line_breaks_outside_tables_and_flattens_table_cells()
     {
         using var folder = new TempFolder();
         var path = folder.Combine("breaks.pptx");
@@ -63,7 +63,7 @@ public sealed class PowerPointReaderTests
 
         var slide = Assert.Single(DocumentReader.Read(path));
         Assert.Equal("Slide 1: Quarterly Results", slide.Location);
-        Assert.Equal("Quarterly\nResults\nRevenue grew\nin every region\nSlide 1 overview\nNorth\nRegion | Growth\nNotes:\nDiscuss\nnext steps", slide.Text);
+        Assert.Equal("Quarterly\nResults\nRevenue grew\nin every region\nSlide 1 overview\nNorth Region | Growth\nNotes:\nDiscuss\nnext steps", slide.Text);
     }
 
     [Fact]

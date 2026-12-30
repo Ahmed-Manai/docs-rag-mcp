@@ -82,7 +82,7 @@ public static partial class DocumentReader
                 foreach (var cell in row.Elements(a + "tc"))
                 {
                     var text = string.Join(" ", cell.Elements(a + "txBody").Elements(a + "p")
-                        .Select(ParagraphText).Where(t => t.Length > 0));
+                        .Select(ParagraphText).Where(t => t.Length > 0)).ReplaceLineEndings(" ");
                     if (text.Length == 0 && (IsMerged(cell, "hMerge") || IsMerged(cell, "vMerge"))) continue;
                     cells.Add(text);
                 }

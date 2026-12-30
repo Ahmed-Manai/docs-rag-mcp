@@ -88,7 +88,7 @@ public static partial class DocumentReader
                             .Where(cell => cell.Name == OdfTable + "table-cell" || cell.Name == OdfTable + "covered-table-cell")
                             .Select(cell => string.Join(" ", cell.Descendants().Where(IsOdtParagraph)
                                 .Select(paragraph => OdtParagraphText(paragraph).Trim())
-                                .Where(text => text.Length > 0)))
+                                .Where(text => text.Length > 0)).ReplaceLineEndings(" "))
                             .ToList();
                         if (cells.Any(cell => cell.Length > 0)) yield return string.Join(" | ", cells);
                     }
