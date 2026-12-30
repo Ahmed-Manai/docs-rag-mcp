@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.31.3 - 2026-12-30
 
-- Word, PowerPoint, OpenDocument Text and OpenDocument Presentation keep table rows on one line when a cell contains a line break. Previously indexed files in these formats are read again after upgrading.
+- Word, PowerPoint, OpenDocument Text and OpenDocument Presentation keep table rows on one line when a cell contains a line break. Previously indexed files in these formats are read again after upgrading (#167, by @9jaDevo)
 
 ## 0.31.2 - 2026-12-30
 
