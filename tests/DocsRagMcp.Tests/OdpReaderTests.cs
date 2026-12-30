@@ -27,7 +27,7 @@ public sealed class OdpReaderTests : IDisposable
                   <table:table-cell><text:p>Price</text:p></table:table-cell>
                 </table:table-row>
                 <table:table-row>
-                  <table:table-cell><text:p>Team</text:p></table:table-cell>
+                  <table:table-cell><text:p>Team<text:line-break/>plan</text:p></table:table-cell>
                   <table:table-cell><text:p>$20</text:p><text:p>annual</text:p></table:table-cell>
                 </table:table-row>
               </table:table></draw:frame>
@@ -38,7 +38,7 @@ public sealed class OdpReaderTests : IDisposable
               </presentation:notes>
             </draw:page>
             <draw:page draw:name="page2">
-              <draw:frame><draw:text-box><text:p>Just details.</text:p></draw:text-box></draw:frame>
+              <draw:frame><draw:text-box><text:p>Just details.<text:line-break/>Next line.</text:p></draw:text-box></draw:frame>
             </draw:page>
             <draw:page draw:name="page3">
               <draw:frame><draw:text-box><text:p/></draw:text-box></draw:frame>
@@ -47,9 +47,9 @@ public sealed class OdpReaderTests : IDisposable
 
         Assert.Collection(DocumentReader.Read(path),
             part => Assert.Equal(
-                ("Slide 1: Launch plan", "Launch plan\nPhase one\nPhase two\nTier | Price\nTeam | $20 annual\nNotes:\nSay this out loud\nThen pause."),
+                ("Slide 1: Launch plan", "Launch plan\nPhase one\nPhase two\nTier | Price\nTeam plan | $20 annual\nNotes:\nSay this out loud\nThen pause."),
                 (part.Location, part.Text)),
-            part => Assert.Equal(("Slide 2", "Just details."), (part.Location, part.Text)));
+            part => Assert.Equal(("Slide 2", "Just details.\nNext line."), (part.Location, part.Text)));
     }
 
     [Fact]

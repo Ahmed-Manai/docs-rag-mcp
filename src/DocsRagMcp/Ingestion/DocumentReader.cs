@@ -75,7 +75,11 @@ public static partial class DocumentReader
         [".mdx"] = 2,
         [".ipynb"] = 2,
         // Preserve soft line breaks in PowerPoint paragraphs, including titles and speaker notes.
-        [".pptx"] = 2,
+        // Word, PowerPoint and OpenDocument tables keep line breaks within cells on the same row.
+        [".pptx"] = 3,
+        [".docx"] = 2,
+        [".odt"] = 2,
+        [".odp"] = 2,
     };
 
     /// <summary>The version of the reader for this file's format, 1 unless it changed since.</summary>

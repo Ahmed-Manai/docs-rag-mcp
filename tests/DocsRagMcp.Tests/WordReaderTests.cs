@@ -67,6 +67,19 @@ public sealed class WordReaderTests : IDisposable
     }
 
     [Fact]
+    public void Table_cell_line_breaks_stay_on_the_row()
+    {
+        const string breaks = "<w:p><w:r><w:t>North</w:t><w:br/><w:t>Region</w:t><w:cr/><w:t>Office</w:t></w:r></w:p>";
+        var path = WriteDocx("table.docx", EnglishStyles, title: null, body:
+            "<w:tbl><w:tr><w:tc>" + breaks + "</w:tc><w:tc>" + P("Growth") + "</w:tc></w:tr>" +
+            "<w:tr><w:tc>" + P("South") + "</w:tc><w:tc>" + P("4%") + "</w:tc></w:tr></w:tbl>" +
+            breaks);
+
+        var part = Assert.Single(DocumentReader.Read(path));
+        Assert.Equal("North Region Office | Growth\nSouth | 4%\n\nNorth\nRegion\nOffice", part.Text);
+    }
+
+    [Fact]
     public void Translated_style_ids_outline_levels_and_the_document_title_are_used()
     {
         const string germanStyles = """
