@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.31.2 - 2026-12-30
 
-- PowerPoint text keeps soft line breaks in titles, body text, tables and speaker notes, with one-line slide locations. Previously indexed presentations are read again after upgrading
+- PowerPoint text keeps soft line breaks in titles, body text, tables and speaker notes, with one-line slide locations. Previously indexed presentations are read again after upgrading (#149, by @9jaDevo)
 
 ## 0.31.1 - 2026-12-29
 
